@@ -54,4 +54,17 @@ sealed interface Route : NavKey {
 
     @Serializable
     data object ThemeSettings : Route
+
+    /** 「我的」右上角齿轮进入的设置页（原先由底部导航第 4 项直接展示）。 */
+    @Serializable
+    data object Settings : Route
+
+    @Serializable
+    data object Favorites : Route
+
+    @Serializable
+    data object BrowsingHistory : Route
+
+    @Serializable
+    data object GithubLogin : Route
 }

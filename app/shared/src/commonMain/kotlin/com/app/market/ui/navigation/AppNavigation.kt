@@ -12,8 +12,17 @@ import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.unit.LayoutDirection
 import com.app.market.domain.model.market.AppSource
 import com.app.market.domain.model.update.IgnoredUpdate
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.asPaddingValues
+import androidx.compose.foundation.layout.navigationBars
+import com.app.market.platform.UiPlatform
 import com.app.market.ui.screen.AboutScreen
 import com.app.market.ui.screen.AppDetailScreen
+import com.app.market.ui.screen.BrowsingHistoryScreen
+import com.app.market.ui.screen.FavoritesScreen
+import com.app.market.ui.screen.GithubLoginScreen
+import com.app.market.ui.screen.SettingsTab
+import com.app.market.ui.screen.toDetailRoute
 import com.app.market.ui.screen.DeviceProfileScreen
 import com.app.market.ui.screen.DownloadingAppsScreen
 import com.app.market.ui.screen.HistoricalVersionsScreen
@@ -37,6 +46,7 @@ import com.app.market.viewmodel.ThemeSettingsViewModel
 import com.app.market.viewmodel.TodayViewModel
 import com.app.market.viewmodel.UpdateHistoryViewModel
 import com.app.market.viewmodel.UpdatesViewModel
+import org.koin.compose.koinInject
 import org.koin.compose.viewmodel.koinViewModel
 import top.yukonga.miuix.kmp.nav.core.NavDisplay
 import top.yukonga.miuix.kmp.nav.core.NavDisplayEffects
@@ -261,6 +271,45 @@ fun AppNavigation(
             entry<Route.About>(swipeDismiss = swipeBackDirection) {
                 val uriHandler = LocalUriHandler.current
                 AboutScreen(onBack = { navigator.pop() }, onOpenUrl = { uriHandler.openUri(it) })
+            }
+            entry<Route.Settings>(swipeDismiss = swipeBackDirection) {
+                val uiPlatform = koinInject<UiPlatform>()
+                SettingsTab(
+                    updatesViewModel = updatesViewModel,
+                    installerSettingsViewModel = installerSettingsViewModel,
+                    bottomPadding = WindowInsets.navigationBars
+                        .asPaddingValues()
+                        .calculateBottomPadding(),
+                    appManagementSupported = uiPlatform.packageInstallationSupported,
+                    onNavigateDeviceProfile = { navigator.push(Route.DeviceProfile) },
+                    onNavigateInstaller = { navigator.push(Route.InstallerSettings) },
+                    onNavigateIgnored = { navigator.push(Route.IgnoredApps) },
+                    onNavigateManualUpdate = { navigator.push(Route.ManualUpdate) },
+                    onNavigateUpdateHistory = { navigator.push(Route.UpdateHistory) },
+                    onNavigateSavedPackages = { navigator.push(Route.SavedPackages) },
+                    onNavigateDownloadingApps = { navigator.push(Route.DownloadingApps) },
+                    onNavigateAbout = { navigator.push(Route.About) },
+                    onNavigateTheme = { navigator.push(Route.ThemeSettings) },
+                    onBack = { navigator.pop() },
+                )
+            }
+            entry<Route.Favorites>(swipeDismiss = swipeBackDirection) {
+                FavoritesScreen(
+                    onOpenApp = { navigator.push(it.toDetailRoute()) },
+                    onBack = { navigator.pop() },
+                )
+            }
+            entry<Route.BrowsingHistory>(swipeDismiss = swipeBackDirection) {
+                BrowsingHistoryScreen(
+                    onOpenApp = { navigator.push(it.toDetailRoute()) },
+                    onBack = { navigator.pop() },
+                )
+            }
+            entry<Route.GithubLogin>(swipeDismiss = swipeBackDirection) {
+                GithubLoginScreen(
+                    onBack = { navigator.pop() },
+                    onSignedIn = { navigator.pop() },
+                )
             }
             entry<Route.ThemeSettings>(swipeDismiss = swipeBackDirection) {
                 val vm = koinViewModel<ThemeSettingsViewModel>()

@@ -446,6 +446,7 @@ fun MarketScaffold(
 fun MainTabScaffold(
     title: String,
     actions: @Composable RowScope.() -> Unit = {},
+    navigationIcon: @Composable () -> Unit = {},
     content: @Composable (topPadding: Dp, backdropModifier: Modifier, scrollBehavior: ScrollBehavior) -> Unit,
 ) {
     val scrollBehavior = MiuixScrollBehavior()
@@ -460,6 +461,7 @@ fun MainTabScaffold(
                     title = title,
                     color = barColor,
                     scrollBehavior = scrollBehavior,
+                    navigationIcon = navigationIcon,
                     actions = actions,
                 )
             }

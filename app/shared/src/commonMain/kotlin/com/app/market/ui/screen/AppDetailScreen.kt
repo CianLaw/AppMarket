@@ -93,6 +93,7 @@ import coil3.request.ImageRequest
 import com.app.market.domain.model.download.DownloadState
 import com.app.market.domain.model.market.AppComment
 import com.app.market.domain.model.market.AppDetail
+import com.app.market.domain.model.library.toAppRef
 import com.app.market.domain.model.market.AppPromotion
 import com.app.market.domain.model.market.AppScreenshot
 import com.app.market.domain.model.market.AppSource
@@ -101,6 +102,7 @@ import com.app.market.domain.model.market.MarketAppInfo
 import com.app.market.domain.model.market.ScreenshotOrientation
 import com.app.market.domain.model.market.isDownloadBlocked
 import com.app.market.domain.model.market.isReservation
+import com.app.market.domain.repository.LibraryRepository
 import com.app.market.platform.ImageSaveResult
 import com.app.market.platform.UiPlatform
 import com.app.market.resources.Res
@@ -118,6 +120,7 @@ import com.app.market.resources.featured_offers
 import com.app.market.resources.historical_versions
 import com.app.market.resources.historical_versions_summary
 import com.app.market.resources.ic_star
+import com.app.market.resources.profile_my_favorites
 import com.app.market.resources.ic_star_fill
 import com.app.market.resources.image_save_failed
 import com.app.market.resources.image_save_unsupported
@@ -151,16 +154,19 @@ import com.app.market.ui.component.CollapsibleMarketScaffold
 import com.app.market.ui.component.LoadingBox
 import com.app.market.ui.component.PageVerticalPadding
 import com.app.market.ui.component.RelatedAppsCard
+import com.app.market.ui.component.SmartBriefCard
 import com.app.market.ui.model.AppActionKind
 import com.app.market.ui.model.actionKind
 import com.app.market.ui.util.LocalStripAppNameSubtitle
 import com.app.market.ui.util.allowColorSampling
 import com.app.market.ui.util.animatedRect
 import com.app.market.ui.util.appDisplayName
+import com.app.market.ui.util.rememberSmartBrief
 import com.app.market.ui.util.formatCount
 import com.app.market.ui.util.formatSize
 import com.app.market.ui.util.installActionText
 import com.app.market.ui.util.localDateOf
+import com.app.market.ui.util.nowEpochMillis
 import com.app.market.ui.util.splitAppDisplayName
 import com.app.market.ui.util.topRegionLuminance
 import com.app.market.viewmodel.AppDetailViewModel
@@ -238,6 +244,12 @@ fun AppDetailScreen(
     val showSameDeveloper by viewModel.showSameDeveloper.collectAsStateWithLifecycle()
     val showPromotions by viewModel.showPromotions.collectAsStateWithLifecycle()
 
+    // 收藏状态：进入详情页读一次本地数据，点星标即时切换并落盘
+    val library = koinInject<LibraryRepository>()
+    val favoriteScope = rememberCoroutineScope()
+    val favoritePackages = remember { mutableStateMapOf<String, Boolean>() }
+    val visitRecorded = remember { mutableStateMapOf<Long, Boolean>() }
+
     val installText = installActionText()
     val updateText = stringResource(Res.string.update)
     val openText = stringResource(Res.string.open)
@@ -245,6 +257,16 @@ fun AppDetailScreen(
     val current = state.detail
     val currentActionKind = state.actionKind
     val currentPackageName = current?.app?.packageName
+
+    // 浏览记录：同一应用本次会话只记一条
+    LaunchedEffect(current?.app?.packageName, current?.app?.appId) {
+        val detail = current ?: return@LaunchedEffect
+        if (visitRecorded[detail.app.appId] != true) {
+            visitRecorded[detail.app.appId] = true
+            library.recordVisit(detail.app.toAppRef(nowEpochMillis()))
+        }
+    }
+
     // 进度每变 1% 就是新值：只传 State，顶层仅订阅离散布尔，读取下沉到按钮与菜单
     val currentDownloadState = remember(currentPackageName) {
         derivedStateOf { currentPackageName?.let { downloadStates.value[it] } }
@@ -331,6 +353,44 @@ fun AppDetailScreen(
                 title = collapsedTitle,
                 onBack = onBack,
                 actions = {
+                    if (current != null) {
+                        val packageName = current.app.packageName
+                        val favorite = favoritePackages[packageName]
+                        LaunchedEffect(packageName) {
+                            if (favorite == null) {
+                                favoritePackages[packageName] = library.isFavorite(packageName)
+                            }
+                        }
+                        IconButton(
+                            onClick = {
+                                val next = !(favoritePackages[packageName] ?: false)
+                                favoritePackages[packageName] = next
+                                favoriteScope.launch {
+                                    val actual = library.toggleFavorite(
+                                        current.app.toAppRef(nowEpochMillis())
+                                    )
+                                    favoritePackages[packageName] = actual
+                                }
+                            },
+                        ) {
+                            Icon(
+                                painter = painterResource(
+                                    if (favorite == true) {
+                                        Res.drawable.ic_star_fill
+                                    } else {
+                                        Res.drawable.ic_star
+                                    }
+                                ),
+                                contentDescription = stringResource(Res.string.profile_my_favorites),
+                                tint = if (favorite == true) {
+                                    MiuixTheme.colorScheme.primary
+                                } else {
+                                    MiuixTheme.colorScheme.onSurfaceVariantSummary
+                                },
+                                modifier = Modifier.size(22.dp),
+                            )
+                        }
+                    }
                     if (current != null && actionKind != null) {
                         DetailActionButton(
                             packageName = current.app.packageName,
@@ -546,6 +606,8 @@ private fun AppDetailContent(
     val versionLabel = stringResource(Res.string.app_version)
     val updateTimeLabel = stringResource(Res.string.app_update_time)
     val introduction = current.introduction.ifBlank { current.brief }
+    // 离线规则生成，进入页面即有，不需要点开才计算
+    val smartBrief = rememberSmartBrief(current)
     val stripNameSubtitle = LocalStripAppNameSubtitle.current
     val uriHandler = LocalUriHandler.current
     var showCommentsSheet by rememberSaveable(current.app.appId) { mutableStateOf(false) }
@@ -580,6 +642,10 @@ private fun AppDetailContent(
                     null
                 },
             )
+        }
+
+        item(key = "smart_brief") {
+            SmartBriefCard(brief = smartBrief)
         }
 
         val showPromotionsSection = showPromotions && current.promotions.isNotEmpty()

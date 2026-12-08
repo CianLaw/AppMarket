@@ -1,0 +1,325 @@
+package com.app.market.ui.screen
+
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalUriHandler
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.app.market.domain.model.account.GithubAccount
+import com.app.market.domain.model.update.SelfUpdateResult
+import com.app.market.domain.repository.GithubAccountRepository
+import com.app.market.domain.repository.LibraryRepository
+import com.app.market.domain.repository.SelfUpdateRepository
+import com.app.market.resources.Res
+import com.app.market.resources.about
+import com.app.market.resources.about_summary
+import com.app.market.resources.app_name
+import com.app.market.resources.ic_launcher
+import com.app.market.resources.nav_profile
+import com.app.market.resources.nav_settings
+import com.app.market.resources.nav_updates
+import com.app.market.resources.profile_browsing_history
+import com.app.market.resources.profile_check_update
+import com.app.market.resources.profile_count_items
+import com.app.market.resources.profile_current_version
+import com.app.market.resources.profile_help_feedback
+import com.app.market.resources.profile_help_feedback_summary
+import com.app.market.resources.profile_my_downloads
+import com.app.market.resources.profile_my_downloads_summary
+import com.app.market.resources.profile_my_favorites
+import com.app.market.resources.profile_not_signed_in
+import com.app.market.resources.profile_section_more
+import com.app.market.resources.profile_section_my_apps
+import com.app.market.resources.profile_sign_in
+import com.app.market.resources.profile_sign_in_hint
+import com.app.market.resources.profile_sign_out
+import com.app.market.resources.profile_signed_in_github
+import com.app.market.resources.profile_signed_in_local
+import com.app.market.resources.profile_update_available
+import com.app.market.resources.profile_update_checking
+import com.app.market.resources.profile_updates_none
+import com.app.market.resources.profile_updates_pending
+import com.app.market.ui.component.AppAsyncImage
+import com.app.market.ui.component.MainTabScaffold
+import com.app.market.ui.component.PageVerticalPadding
+import com.app.market.ui.component.SectionTitle
+import kotlinx.coroutines.launch
+import misc.VersionInfo
+import org.jetbrains.compose.resources.painterResource
+import org.jetbrains.compose.resources.stringResource
+import org.koin.compose.koinInject
+import top.yukonga.miuix.kmp.basic.Card
+import top.yukonga.miuix.kmp.basic.Icon
+import top.yukonga.miuix.kmp.basic.IconButton
+import top.yukonga.miuix.kmp.basic.Text
+import top.yukonga.miuix.kmp.icon.MiuixIcons
+import top.yukonga.miuix.kmp.icon.extended.Settings
+import top.yukonga.miuix.kmp.preference.ArrowPreference
+import top.yukonga.miuix.kmp.theme.MiuixTheme
+import top.yukonga.miuix.kmp.utils.overScrollVertical
+import top.yukonga.miuix.kmp.utils.scrollEndHaptic
+
+/**
+ * 「我的」页：账号卡 + 本地应用管理入口 + 更多。
+ * 设置入口收在右上角齿轮里，底部导航的结构与项数保持原样。
+ */
+@Composable
+fun ProfileTab(
+    updatesCount: Int,
+    appManagementSupported: Boolean,
+    bottomPadding: Dp,
+    refreshKey: Int,
+    onNavigateSettings: () -> Unit,
+    onNavigateAccount: () -> Unit,
+    onNavigateDownloads: () -> Unit,
+    onNavigateFavorites: () -> Unit,
+    onNavigateHistory: () -> Unit,
+    onNavigateUpdates: () -> Unit,
+    onNavigateFeedback: () -> Unit,
+    onNavigateAbout: () -> Unit,
+) {
+    val library = koinInject<LibraryRepository>()
+    val github = koinInject<GithubAccountRepository>()
+    val selfUpdate = koinInject<SelfUpdateRepository>()
+    val scope = rememberCoroutineScope()
+    val uriHandler = LocalUriHandler.current
+    val account by github.account.collectAsState()
+    var favoritesCount by remember { mutableIntStateOf(0) }
+    var historyCount by remember { mutableIntStateOf(0) }
+    var checking by remember { mutableStateOf(false) }
+    var checkResult by remember { mutableStateOf<SelfUpdateResult?>(null) }
+
+    val currentVersion = VersionInfo.VERSION_NAME
+    val checkingText = stringResource(Res.string.profile_update_checking)
+    val currentVersionText = stringResource(Res.string.profile_current_version, currentVersion)
+
+    LaunchedEffect(refreshKey) {
+        // 首次进入时把本地账号读进状态流，之后登录/退出由状态流自动推送
+        github.current()
+        favoritesCount = library.favorites().size
+        historyCount = library.history().size
+    }
+
+    val updateAvailable = checkResult as? SelfUpdateResult.Available
+    val checkSummary = when {
+        checking -> checkingText
+        updateAvailable != null -> stringResource(
+            Res.string.profile_update_available,
+            updateAvailable.info.versionName,
+        )
+        checkResult is SelfUpdateResult.Failed -> (checkResult as SelfUpdateResult.Failed).message
+        else -> currentVersionText
+    }
+
+    MainTabScaffold(
+        title = stringResource(Res.string.nav_profile),
+        actions = {
+            IconButton(onClick = onNavigateSettings) {
+                Icon(
+                    imageVector = MiuixIcons.Settings,
+                    contentDescription = stringResource(Res.string.nav_settings),
+                )
+            }
+        },
+    ) { topPadding, backdropModifier, scrollBehavior ->
+        LazyColumn(
+            modifier = Modifier
+                .fillMaxSize()
+                .then(backdropModifier)
+                .scrollEndHaptic()
+                .overScrollVertical()
+                .nestedScroll(scrollBehavior.nestedScrollConnection),
+            contentPadding = PaddingValues(
+                top = topPadding + PageVerticalPadding,
+                bottom = bottomPadding + PageVerticalPadding,
+            ),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            item(key = "account") {
+                AccountCard(
+                    account = account,
+                    onLogin = onNavigateAccount,
+                    onLogout = {
+                        scope.launch { github.signOut() }
+                    },
+                )
+            }
+
+            item(key = "apps_title") { SectionTitle(text = stringResource(Res.string.profile_section_my_apps)) }
+            item(key = "apps") {
+                Card(modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp)) {
+                    ArrowPreference(
+                        title = stringResource(Res.string.profile_my_downloads),
+                        summary = stringResource(Res.string.profile_my_downloads_summary),
+                        onClick = onNavigateDownloads,
+                    )
+                    ArrowPreference(
+                        title = stringResource(Res.string.profile_my_favorites),
+                        summary = stringResource(Res.string.profile_count_items, favoritesCount.toString()),
+                        onClick = onNavigateFavorites,
+                    )
+                    ArrowPreference(
+                        title = stringResource(Res.string.profile_browsing_history),
+                        summary = stringResource(Res.string.profile_count_items, historyCount.toString()),
+                        onClick = onNavigateHistory,
+                    )
+                    if (appManagementSupported) {
+                        ArrowPreference(
+                            title = stringResource(Res.string.nav_updates),
+                            summary = if (updatesCount > 0) {
+                                stringResource(Res.string.profile_updates_pending, updatesCount.toString())
+                            } else {
+                                stringResource(Res.string.profile_updates_none)
+                            },
+                            onClick = onNavigateUpdates,
+                        )
+                    }
+                }
+            }
+
+            item(key = "more_title") { SectionTitle(text = stringResource(Res.string.profile_section_more)) }
+            item(key = "more") {
+                Card(modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp)) {
+                    ArrowPreference(
+                        title = stringResource(Res.string.profile_check_update),
+                        summary = checkSummary,
+                        onClick = {
+                            val available = updateAvailable
+                            if (available != null && available.info.releaseUrl.isNotBlank()) {
+                                uriHandler.openUri(available.info.releaseUrl)
+                            } else if (!checking) {
+                                checking = true
+                                checkResult = null
+                                scope.launch {
+                                    checkResult = selfUpdate.checkLatest(currentVersion)
+                                    checking = false
+                                }
+                            }
+                        },
+                    )
+                    ArrowPreference(
+                        title = stringResource(Res.string.profile_help_feedback),
+                        summary = stringResource(Res.string.profile_help_feedback_summary),
+                        onClick = onNavigateFeedback,
+                    )
+                    ArrowPreference(
+                        title = stringResource(Res.string.about),
+                        summary = stringResource(Res.string.about_summary),
+                        onClick = onNavigateAbout,
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun AccountCard(
+    account: GithubAccount?,
+    onLogin: () -> Unit,
+    onLogout: () -> Unit,
+) {
+    Card(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 12.dp),
+        insideMargin = PaddingValues(16.dp),
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Avatar(account)
+            Spacer(Modifier.width(12.dp))
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = account?.let { it.name.ifBlank { it.login } }
+                        ?: stringResource(Res.string.profile_not_signed_in),
+                    color = MiuixTheme.colorScheme.onSurface,
+                    style = MiuixTheme.textStyles.main.copy(fontWeight = FontWeight.SemiBold),
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                Text(
+                    text = when {
+                        account == null -> stringResource(Res.string.profile_sign_in_hint)
+                        account.verified -> stringResource(Res.string.profile_signed_in_github, account.login)
+                        else -> stringResource(Res.string.profile_signed_in_local, account.login)
+                    },
+                    color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                    style = MiuixTheme.textStyles.body2.copy(lineHeight = 18.sp),
+                    maxLines = 2,
+                )
+            }
+            Spacer(Modifier.width(8.dp))
+            Text(
+                text = if (account == null) {
+                    stringResource(Res.string.profile_sign_in)
+                } else {
+                    stringResource(Res.string.profile_sign_out)
+                },
+                color = MiuixTheme.colorScheme.primary,
+                style = MiuixTheme.textStyles.main,
+                modifier = Modifier
+                    .clip(CircleShape)
+                    .clickable { if (account == null) onLogin() else onLogout() }
+                    .padding(horizontal = 8.dp, vertical = 6.dp),
+            )
+        }
+    }
+}
+
+@Composable
+private fun Avatar(account: GithubAccount?) {
+    val avatarUrl = account?.avatarUrl.orEmpty()
+    Box(
+        modifier = Modifier
+            .size(56.dp)
+            .clip(CircleShape)
+            .background(MiuixTheme.colorScheme.surface),
+        contentAlignment = Alignment.Center,
+    ) {
+        if (avatarUrl.isNotBlank()) {
+            AppAsyncImage(
+                url = avatarUrl,
+                contentDescription = null,
+                modifier = Modifier.size(56.dp).clip(CircleShape),
+                contentScale = ContentScale.Crop,
+            )
+        } else {
+            Image(
+                painter = painterResource(Res.drawable.ic_launcher),
+                contentDescription = stringResource(Res.string.app_name),
+                modifier = Modifier.size(40.dp),
+            )
+        }
+    }
+}

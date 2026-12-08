@@ -259,4 +259,42 @@
     <string name="image_saved">Saved to Pictures/AppMarket</string>
     <string name="image_save_failed">Could not save the image</string>
     <string name="image_save_unsupported">Saving images is only available on Android</string>
+
+    <!-- Profile / 我的 -->
+    <string name="nav_profile">Me</string>
+    <string name="profile_section_my_apps">My apps</string>
+    <string name="profile_section_more">More</string>
+    <string name="profile_my_downloads">My downloads</string>
+    <string name="profile_my_downloads_summary">Downloads in progress and finished packages</string>
+    <string name="profile_my_favorites">Favorites</string>
+    <string name="profile_browsing_history">Browsing history</string>
+    <string name="profile_count_items">%1$s items</string>
+    <string name="profile_updates_pending">%1$s apps can be updated</string>
+    <string name="profile_updates_none">All apps are up to date</string>
+    <string name="profile_check_update">Check for updates</string>
+    <string name="profile_current_version">Current version v%1$s</string>
+    <string name="profile_update_checking">Checking for updates…</string>
+    <string name="profile_update_available">v%1$s available, tap to open</string>
+    <string name="profile_help_feedback">Help &amp; feedback</string>
+    <string name="profile_help_feedback_summary">Report a problem or ask for a feature</string>
+    <string name="profile_not_signed_in">Not signed in</string>
+    <string name="profile_sign_in">Sign in</string>
+    <string name="profile_sign_out">Sign out</string>
+    <string name="profile_sign_in_hint">Sign in with GitHub to label your favorites and history</string>
+    <string name="profile_signed_in_github">GitHub · @%1$s</string>
+    <string name="profile_signed_in_local">Local nickname · %1$s</string>
+    <string name="profile_github_title">Sign in with GitHub</string>
+    <string name="profile_github_why_title">What the account is used for</string>
+    <string name="profile_github_why_body">The account is stored only on this device and is used to label your favorites and browsing history. Nothing is uploaded to any server.</string>
+    <string name="profile_github_username">GitHub username</string>
+    <string name="profile_github_username_hint">For example: octocat</string>
+    <string name="profile_github_token">Personal Access Token (optional)</string>
+    <string name="profile_github_token_hint">ghp_…</string>
+    <string name="profile_github_token_help">Create a read-only token in GitHub Settings → Developer settings → Personal access tokens. It is saved on this device only.</string>
+    <string name="profile_github_sign_in_token">Verify with token</string>
+    <string name="profile_github_sign_in_local">Save username only</string>
+    <string name="profile_github_signing_in">Verifying…</string>
+    <string name="profile_remove">Remove</string>
+    <string name="profile_favorites_empty">No favorites yet</string>
+    <string name="profile_history_empty">No browsing history yet</string>
 </resources>

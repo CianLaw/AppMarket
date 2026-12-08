@@ -23,6 +23,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -30,6 +31,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.TransformOrigin
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalDensity
@@ -46,6 +49,11 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.unit.times
+import com.app.market.ui.util.IconInsets
+import com.app.market.ui.util.IconInsetsCache
+import com.app.market.ui.util.computeIconInsets
+import kotlin.math.max
+import kotlinx.coroutines.launch
 import coil3.compose.AsyncImage
 import coil3.compose.LocalPlatformContext
 import coil3.request.ImageRequest
@@ -97,16 +105,18 @@ fun AppAsyncImage(
     showLoadingIndicator: Boolean = false,
     loadingIndicatorAlignment: Alignment = Alignment.Center,
     loadingIndicatorColor: Color = Color.Gray,
+    /** 需要在 onLoaded 里读像素（图标留白分析）时必须打开：Android 硬件位图无法取像素。 */
+    samplePixels: Boolean = false,
 ) {
     val platformContext = LocalPlatformContext.current
-    val model = remember(url, platformContext, onDominantColor != null, placeholderMemoryCacheUrl) {
-        if (onDominantColor == null && placeholderMemoryCacheUrl == null) {
+    val model = remember(url, platformContext, onDominantColor != null, placeholderMemoryCacheUrl, samplePixels) {
+        if (onDominantColor == null && placeholderMemoryCacheUrl == null && !samplePixels) {
             url
         } else {
             ImageRequest.Builder(platformContext)
                 .data(url)
                 .apply {
-                    if (onDominantColor != null) allowColorSampling()
+                    if (onDominantColor != null || samplePixels) allowColorSampling()
                     if (placeholderMemoryCacheUrl != null) placeholderMemoryCacheKey(placeholderMemoryCacheUrl)
                 }
                 .build()
@@ -155,13 +165,43 @@ fun AppIcon(
     size: Dp,
     modifier: Modifier = Modifier,
 ) {
+    // 各商店图标自带的白边宽度不一，直接铺满会大小参差。
+    // 加载完成后采样内容包围盒，把有效内容放大到刚好填满，视觉大小就对齐了。
+    val scope = rememberCoroutineScope()
+    var insets by remember(url) {
+        mutableStateOf(IconInsetsCache.get(url) ?: IconInsets.None)
+    }
+    val scale = remember(insets) {
+        (1f / max(insets.contentWidth, insets.contentHeight)).coerceAtMost(1.35f)
+    }
+    val origin = remember(insets) {
+        TransformOrigin(
+            insets.left + insets.contentWidth / 2f,
+            insets.top + insets.contentHeight / 2f,
+        )
+    }
     AppAsyncImage(
         url = url,
         contentDescription = contentDescription,
+        samplePixels = true,
+        onLoaded = { image ->
+            if (IconInsetsCache.get(url) == null) {
+                scope.launch {
+                    val computed = withContext(Dispatchers.Default) { computeIconInsets(image) }
+                    IconInsetsCache.put(url, computed)
+                    insets = computed
+                }
+            }
+        },
         modifier = modifier
             .size(size)
             .squircleBorder(0.2.dp, Color.Gray, size * 0.25f)
-            .squircleClip(size * 0.25f),
+            .squircleClip(size * 0.25f)
+            .graphicsLayer {
+                scaleX = scale
+                scaleY = scale
+                transformOrigin = origin
+            },
     )
 }
 

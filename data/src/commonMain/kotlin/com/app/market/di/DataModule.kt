@@ -2,6 +2,8 @@ package com.app.market.di
 
 import com.app.market.data.download.RecordingDownloadRepositoryImpl
 import com.app.market.data.platform.debugLog
+import com.app.market.data.remote.github.GithubAccountRepositoryImpl
+import com.app.market.data.remote.github.SelfUpdateRepositoryImpl
 import com.app.market.data.remote.honor.HonorApi
 import com.app.market.data.remote.honor.HonorProtocol
 import com.app.market.data.remote.huawei.HuaweiApi
@@ -31,18 +33,22 @@ import com.app.market.data.repository.TapTapRepositoryImpl
 import com.app.market.data.repository.TodayRepositoryImpl
 import com.app.market.data.repository.VivoRepositoryImpl
 import com.app.market.data.repository.WandoujiaRepositoryImpl
+import com.app.market.data.store.LibraryRepositoryImpl
 import com.app.market.data.store.SearchHistoryRepositoryImpl
 import com.app.market.data.store.ThemePreferencesRepositoryImpl
 import com.app.market.data.store.UpdateHistoryRepositoryImpl
 import com.app.market.data.store.UpdatePreferencesRepositoryImpl
 import com.app.market.domain.repository.AccountRepository
 import com.app.market.domain.repository.DownloadRepository
+import com.app.market.domain.repository.GithubAccountRepository
 import com.app.market.domain.repository.HonorRepository
 import com.app.market.domain.repository.HuaweiRepository
 import com.app.market.domain.repository.MarketRepository
 import com.app.market.domain.repository.MarketSourceRepository
 import com.app.market.domain.repository.OppoRepository
+import com.app.market.domain.repository.LibraryRepository
 import com.app.market.domain.repository.ProfileRepository
+import com.app.market.domain.repository.SelfUpdateRepository
 import com.app.market.domain.repository.SamsungRepository
 import com.app.market.domain.repository.TapTapRepository
 import com.app.market.domain.repository.SearchHistoryRepository
@@ -76,6 +82,9 @@ private val commonDataModule = module {
     singleOf(::ThemePreferencesRepositoryImpl) { bind<ThemePreferencesRepository>() }
     singleOf(::SearchHistoryRepositoryImpl) { bind<SearchHistoryRepository>() }
     singleOf(::UpdateHistoryRepositoryImpl) { bind<UpdateHistoryRepository>() }
+    singleOf(::LibraryRepositoryImpl) { bind<LibraryRepository>() }
+    singleOf(::GithubAccountRepositoryImpl) { bind<GithubAccountRepository>() }
+    singleOf(::SelfUpdateRepositoryImpl) { bind<SelfUpdateRepository>() }
 
     singleOf(::AnonymousAccountRepositoryImpl) { bind<AccountRepository>() }
     singleOf(::UpdateInfoCache)

@@ -38,6 +38,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -50,6 +51,7 @@ import com.app.market.domain.model.preference.HomePage
 import com.app.market.domain.repository.ThemePreferencesRepository
 import com.app.market.platform.UiPlatform
 import com.app.market.resources.Res
+import com.app.market.resources.nav_profile
 import com.app.market.resources.nav_search
 import com.app.market.resources.nav_settings
 import com.app.market.resources.nav_today
@@ -59,7 +61,8 @@ import com.app.market.ui.component.FloatingBottomBarItem
 import com.app.market.ui.component.blur.BlurredBar
 import com.app.market.ui.component.blur.rememberBlurBackdrop
 import com.app.market.ui.screen.SearchTab
-import com.app.market.ui.screen.SettingsTab
+import com.app.market.ui.component.PersonIcon
+import com.app.market.ui.screen.ProfileTab
 import com.app.market.ui.screen.TodayTab
 import com.app.market.ui.screen.UpdatesTab
 import com.app.market.ui.theme.LocalEnableFloatingBottomBar
@@ -98,7 +101,10 @@ import top.yukonga.miuix.kmp.theme.MiuixTheme
 import kotlin.math.abs
 
 // 主页签集合按平台能力裁剪：桌面端（无法扫描已装应用 / 安装）不含「更新」。
-private enum class MainTab { Today, Updates, Search, Settings }
+private enum class MainTab { Today, Updates, Search, Profile }
+
+/** 「帮助与反馈」直接指向仓库的 Issues 列表。 */
+private const val FEEDBACK_ISSUES_URL = "https://github.com/YXBwbWFya2V0/AppMarket/issues"
 
 @Composable
 fun MainPage(
@@ -112,6 +118,7 @@ fun MainPage(
 ) {
     val uiPlatform = koinInject<UiPlatform>()
     val themePreferences = koinInject<ThemePreferencesRepository>()
+    val uriHandler = LocalUriHandler.current
     val preferencesInitialized by themePreferences.initialized.collectAsStateWithLifecycle()
     val enableFloatingBottomBar = LocalEnableFloatingBottomBar.current
     val enableFloatingBottomBarBlur = LocalEnableFloatingBottomBarBlur.current
@@ -122,7 +129,7 @@ fun MainPage(
             add(MainTab.Today)
             if (appManagementSupported) add(MainTab.Updates)
             add(MainTab.Search)
-            add(MainTab.Settings)
+            add(MainTab.Profile)
         }
     }
     val searchPage = tabs.indexOf(MainTab.Search)
@@ -220,20 +227,23 @@ fun MainPage(
                     focusRequestId = searchFocusRequestId,
                 )
 
-                MainTab.Settings -> SettingsTab(
-                    updatesViewModel = updatesViewModel,
-                    installerSettingsViewModel = installerSettingsViewModel,
-                    bottomPadding = bottomPadding,
+                MainTab.Profile -> ProfileTab(
+                    updatesCount = updatesState.updates.size,
                     appManagementSupported = appManagementSupported,
-                    onNavigateDeviceProfile = { navigator.push(Route.DeviceProfile) },
-                    onNavigateInstaller = { navigator.push(Route.InstallerSettings) },
-                    onNavigateIgnored = { navigator.push(Route.IgnoredApps) },
-                    onNavigateManualUpdate = { navigator.push(Route.ManualUpdate) },
-                    onNavigateUpdateHistory = { navigator.push(Route.UpdateHistory) },
-                    onNavigateSavedPackages = { navigator.push(Route.SavedPackages) },
-                    onNavigateDownloadingApps = { navigator.push(Route.DownloadingApps) },
+                    bottomPadding = bottomPadding,
+                    refreshKey = selectedPage,
+                    onNavigateSettings = { navigator.push(Route.Settings) },
+                    onNavigateAccount = { navigator.push(Route.GithubLogin) },
+                    onNavigateDownloads = { navigator.push(Route.DownloadingApps) },
+                    onNavigateFavorites = { navigator.push(Route.Favorites) },
+                    onNavigateHistory = { navigator.push(Route.BrowsingHistory) },
+                    onNavigateUpdates = {
+                        tabs.indexOf(MainTab.Updates)
+                            .takeIf { it >= 0 }
+                            ?.let(mainPagerState::animateToPage)
+                    },
+                    onNavigateFeedback = { uriHandler.openUri(FEEDBACK_ISSUES_URL) },
                     onNavigateAbout = { navigator.push(Route.About) },
-                    onNavigateTheme = { navigator.push(Route.ThemeSettings) },
                 )
             }
         }
@@ -392,7 +402,7 @@ private val MainTab.icon
         MainTab.Today -> MiuixIcons.Create
         MainTab.Updates -> MiuixIcons.Update
         MainTab.Search -> MiuixIcons.Search
-        MainTab.Settings -> MiuixIcons.Settings
+        MainTab.Profile -> PersonIcon
     }
 
 private val MainTab.labelRes
@@ -400,7 +410,7 @@ private val MainTab.labelRes
         MainTab.Today -> Res.string.nav_today
         MainTab.Updates -> Res.string.nav_updates
         MainTab.Search -> Res.string.nav_search
-        MainTab.Settings -> Res.string.nav_settings
+        MainTab.Profile -> Res.string.nav_profile
     }
 
 @Composable

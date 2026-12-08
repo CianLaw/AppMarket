@@ -12,11 +12,13 @@ import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.compose.foundation.layout.size
 import com.app.market.domain.model.market.AppSource
 import com.app.market.domain.model.preference.HomePage
 import com.app.market.resources.Res
 import com.app.market.resources.about
 import com.app.market.resources.about_summary
+import com.app.market.resources.back
 import com.app.market.resources.app_detail
 import com.app.market.resources.device_profile
 import com.app.market.resources.device_profile_summary
@@ -79,6 +81,12 @@ import com.app.market.viewmodel.InstallerSettingsViewModel
 import com.app.market.viewmodel.UpdatesViewModel
 import org.jetbrains.compose.resources.stringResource
 import top.yukonga.miuix.kmp.basic.Card
+import top.yukonga.miuix.kmp.basic.Icon
+import top.yukonga.miuix.kmp.basic.IconButton
+import top.yukonga.miuix.kmp.basic.Text
+import top.yukonga.miuix.kmp.icon.MiuixIcons
+import top.yukonga.miuix.kmp.icon.extended.Back
+import top.yukonga.miuix.kmp.theme.MiuixTheme
 import top.yukonga.miuix.kmp.preference.ArrowPreference
 import top.yukonga.miuix.kmp.preference.SwitchPreference
 import top.yukonga.miuix.kmp.preference.WindowDropdownPreference
@@ -100,6 +108,8 @@ fun SettingsTab(
     onNavigateDownloadingApps: () -> Unit,
     onNavigateAbout: () -> Unit,
     onNavigateTheme: () -> Unit,
+    /** 作为二级页面打开时传入返回动作，非空即显示返回箭头。 */
+    onBack: (() -> Unit)? = null,
 ) {
     val updatesState by updatesViewModel.uiState.collectAsStateWithLifecycle()
     val installerState by installerSettingsViewModel.uiState.collectAsStateWithLifecycle()
@@ -120,7 +130,20 @@ fun SettingsTab(
             searchCapabilities.supportsComments ||
             searchCapabilities.supportsSameDeveloperApps
 
-    MainTabScaffold(title = stringResource(Res.string.nav_settings)) { topPadding, backdropModifier, scrollBehavior ->
+    MainTabScaffold(
+        title = stringResource(Res.string.nav_settings),
+        navigationIcon = {
+            if (onBack != null) {
+                IconButton(onClick = onBack) {
+                    Icon(
+                        imageVector = MiuixIcons.Back,
+                        contentDescription = stringResource(Res.string.back),
+                        tint = MiuixTheme.colorScheme.onSurface,
+                    )
+                }
+            }
+        },
+    ) { topPadding, backdropModifier, scrollBehavior ->
         LazyColumn(
             modifier = Modifier.fillMaxSize().then(backdropModifier).scrollEndHaptic().overScrollVertical()
                 .nestedScroll(scrollBehavior.nestedScrollConnection),
