@@ -173,13 +173,10 @@ import com.app.market.ui.util.installActionText
 import com.app.market.ui.util.localDateOf
 import com.app.market.ui.util.nowEpochMillis
 import com.app.market.ui.util.splitAppDisplayName
-import com.app.market.ui.util.topRegionLuminance
 import com.app.market.viewmodel.AppDetailViewModel
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withPermit
-import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.datetime.number
 import org.jetbrains.compose.resources.painterResource
@@ -199,8 +196,8 @@ import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.icon.MiuixIcons
 import top.yukonga.miuix.kmp.icon.extended.More
 import top.yukonga.miuix.kmp.icon.extended.Play
-import top.yukonga.miuix.kmp.overlay.OverlayBottomSheet
 import top.yukonga.miuix.kmp.overlay.OverlayListPopup
+import top.yukonga.miuix.kmp.window.WindowDialog
 import top.yukonga.miuix.kmp.squircle.squircleBackground
 import top.yukonga.miuix.kmp.squircle.squircleClip
 import top.yukonga.miuix.kmp.squircle.squircleSurface
@@ -223,8 +220,6 @@ private const val SCREENSHOT_CORNER_DP = 16f
 private const val LANDSCAPE_SCREENSHOT_RATIO = 16f / 9f
 
 private const val PROMOTION_EXPANDED_RATIO = 9f / 16f
-private val PROMOTION_SHEET_MAX_WIDTH = 420.dp
-
 // miuix sheet 把手区 24dp + 空标题行 18dp
 private val PROMOTION_SHEET_CHROME_HEIGHT = 42.dp
 
@@ -850,15 +845,18 @@ private fun AppDetailContent(
         }
     }
 
-    OverlayBottomSheet(
+    // 评论用居中窗口而不是底部抽屉：入口在评论数那一格，弹层出现在点击处附近，
+    // 而不是从屏幕底下推上来。
+    WindowDialog(
         show = showCommentsSheet,
         title = commentsTitle,
         onDismissRequest = { showCommentsSheet = false },
-        enableNestedScroll = true,
+        insideMargin = DpSize(0.dp, 24.dp),
     ) {
         LazyColumn(
             modifier = Modifier
-                .fillMaxWidth(),
+                .fillMaxWidth()
+                .heightIn(max = 460.dp),
             contentPadding = PaddingValues(bottom = 12.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
@@ -885,15 +883,11 @@ private fun AppDetailContent(
         }
     }
 
-    var promotionHandleColor by remember(sheetPromotion?.expandedImageUrl) { mutableStateOf(Color.White) }
-    OverlayBottomSheet(
+    // 促销详情同样收进居中窗口，跟随点击的那张卡片出现，不再从底部整屏推上来。
+    WindowDialog(
         show = showPromotionSheet && sheetPromotion != null,
-        dragHandleColor = promotionHandleColor,
-        sheetMaxWidth = PROMOTION_SHEET_MAX_WIDTH,
-        insideMargin = DpSize(0.dp, 0.dp),
         onDismissRequest = { showPromotionSheet = false },
-        allowDismiss = true,
-        enableNestedScroll = true,
+        insideMargin = DpSize(0.dp, 24.dp),
     ) {
         val openLinkFailedText = stringResource(Res.string.open_link_failed)
         sheetPromotion?.let { promotion ->
@@ -905,7 +899,6 @@ private fun AppDetailContent(
                             .onFailure { uiPlatform.showToast(openLinkFailedText) }
                     }
                 },
-                onHandleColor = { promotionHandleColor = it },
             )
         }
     }
@@ -1246,7 +1239,6 @@ private fun PromotionPreview(
 private fun PromotionDetails(
     promotion: AppPromotion,
     onOpenOffer: (() -> Unit)?,
-    onHandleColor: (Color) -> Unit,
 ) {
     var imageRatio by remember(promotion.expandedImageUrl) {
         mutableFloatStateOf(
@@ -1270,11 +1262,6 @@ private fun PromotionDetails(
                 val image = state.result.image
                 if (image.width > 0 && image.height > 0) {
                     imageRatio = image.width.toFloat() / image.height
-                }
-                // 亮度采样要做整图位图拷贝
-                val luminance = withContext(Dispatchers.Default) { topRegionLuminance(image) }
-                if (luminance != null) {
-                    onHandleColor(if (luminance > 0.5f) Color.Black else Color.White)
                 }
             }
         }
