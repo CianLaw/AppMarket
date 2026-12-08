@@ -1,5 +1,6 @@
 package com.app.market.ui.screen
 
+import com.app.market.ui.component.CircleBackButton
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -134,13 +135,7 @@ fun SettingsTab(
         title = stringResource(Res.string.nav_settings),
         navigationIcon = {
             if (onBack != null) {
-                IconButton(onClick = onBack) {
-                    Icon(
-                        imageVector = MiuixIcons.Back,
-                        contentDescription = stringResource(Res.string.back),
-                        tint = MiuixTheme.colorScheme.onSurface,
-                    )
-                }
+                CircleBackButton(onClick = onBack)
             }
         },
     ) { topPadding, backdropModifier, scrollBehavior ->

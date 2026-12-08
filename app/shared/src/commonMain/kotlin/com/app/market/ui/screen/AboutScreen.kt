@@ -1,5 +1,6 @@
 package com.app.market.ui.screen
 
+import com.app.market.ui.component.CircleBackButton
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.isSystemInDarkTheme
@@ -124,17 +125,10 @@ fun AboutScreen(
                         alpha = ((scrollProgress.value - 0.35f) / 0.65f).coerceIn(0f, 1f)
                     ),
                     navigationIcon = {
-                        val layoutDirection = LocalLayoutDirection.current
-                        IconButton(onClick = onBack) {
-                            Icon(
-                                imageVector = MiuixIcons.Back,
-                                contentDescription = stringResource(Res.string.back),
-                                tint = colorScheme.onSurface,
-                                modifier = Modifier.graphicsLayer {
-                                    scaleX = if (layoutDirection == LayoutDirection.Rtl) -1f else 1f
-                                },
-                            )
-                        }
+                        CircleBackButton(
+                            onClick = onBack,
+                            tint = colorScheme.onSurface,
+                        )
                     },
                 )
             }

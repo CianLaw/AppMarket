@@ -1,5 +1,6 @@
 package com.app.market.ui.component
 
+import com.app.market.ui.component.CircleBackButton
 import androidx.compose.animation.core.Animatable
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectTapGestures
@@ -353,17 +354,10 @@ fun CollapsibleMarketScaffold(
                     scrollBehavior = scrollBehavior,
                     navigationIcon = {
                         if (showNavigationIcon) {
-                            val layoutDirection = LocalLayoutDirection.current
-                            IconButton(onClick = onBack) {
-                                Icon(
-                                    imageVector = MiuixIcons.Back,
-                                    contentDescription = stringResource(Res.string.back),
-                                    tint = navigationIconTint,
-                                    modifier = Modifier.graphicsLayer {
-                                        scaleX = if (layoutDirection == LayoutDirection.Rtl) -1f else 1f
-                                    },
-                                )
-                            }
+                            CircleBackButton(
+                                onClick = onBack,
+                                tint = navigationIconTint,
+                            )
                         }
                     },
                     actions = actions,
@@ -412,17 +406,7 @@ fun MarketScaffold(
                     color = barColor,
                     scrollBehavior = scrollBehavior,
                     navigationIcon = {
-                        val layoutDirection = LocalLayoutDirection.current
-                        IconButton(onClick = onBack) {
-                            Icon(
-                                imageVector = MiuixIcons.Back,
-                                contentDescription = stringResource(Res.string.back),
-                                tint = MiuixTheme.colorScheme.onSurface,
-                                modifier = Modifier.graphicsLayer {
-                                    scaleX = if (layoutDirection == LayoutDirection.Rtl) -1f else 1f
-                                },
-                            )
-                        }
+                        CircleBackButton(onClick = onBack)
                     },
                     actions = actions,
                     bottomContent = { bottomContent(scrollBehavior) },

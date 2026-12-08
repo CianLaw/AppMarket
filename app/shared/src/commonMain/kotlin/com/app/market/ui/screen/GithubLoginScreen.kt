@@ -1,5 +1,6 @@
 package com.app.market.ui.screen
 
+import com.app.market.ui.component.CircleBackButton
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -84,13 +85,7 @@ fun GithubLoginScreen(
                 title = stringResource(Res.string.profile_github_title),
                 scrollBehavior = scrollBehavior,
                 navigationIcon = {
-                    IconButton(onClick = onBack) {
-                        Icon(
-                            imageVector = MiuixIcons.Back,
-                            contentDescription = stringResource(Res.string.back),
-                            tint = MiuixTheme.colorScheme.onSurface,
-                        )
-                    }
+                    CircleBackButton(onClick = onBack)
                 },
             )
         },
