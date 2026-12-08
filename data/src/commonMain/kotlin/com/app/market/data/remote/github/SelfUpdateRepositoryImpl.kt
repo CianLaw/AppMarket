@@ -1,5 +1,7 @@
 package com.app.market.data.remote.github
 
+import com.app.market.data.local.PreferencesDataSource
+import com.app.market.data.local.preferences.UpdatePreferenceKeys
 import com.app.market.domain.model.update.SelfUpdateInfo
 import com.app.market.domain.model.update.SelfUpdateResult
 import com.app.market.domain.repository.SelfUpdateRepository
@@ -12,64 +14,149 @@ import io.ktor.http.HttpStatusCode
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.contentOrNull
+import kotlinx.serialization.json.longOrNull
 
 /**
- * 用 GitHub Releases 当更新源。
+ * 用 GitHub Releases 当更新源，支持在应用内下载并安装新版本。
  *
- * 改了自己的分支就把 [RELEASE_OWNER] / [RELEASE_REPO] 换成自己的仓库，
- * 发布时打个 `vX.Y.Z` 的 tag 即可被这里发现。
+ * 更新源由用户在「我的 → 更新源」里填 `用户名/仓库名`，不写死仓库：
+ * 换仓库、换账号都不用重新发版。读取顺序是
+ *   1. ungh.cc 镜像（免 token、不按 IP 限流）；
+ *   2. GitHub 官方 API（镜像挂了才用，未登录每小时 60 次）。
+ *
+ * 只在 Release 里确实挂着 `.apk` 资产且版本号比当前新时才提示更新；
+ * 没挂 APK 就退回「去发布页」的老行为。
  */
 internal class SelfUpdateRepositoryImpl(
     private val http: HttpClient,
     private val json: Json,
+    private val preferences: PreferencesDataSource,
 ) : SelfUpdateRepository {
 
-    override suspend fun checkLatest(currentVersion: String): SelfUpdateResult =
-        withContext(Dispatchers.Default) {
-            runCatching {
-                val response = http.get(RELEASE_API) {
-                    header(HttpHeaders.Accept, "application/vnd.github+json")
-                    header(HttpHeaders.UserAgent, "AppMarket")
-                }
-                when (response.status) {
-                    HttpStatusCode.OK -> parse(response.bodyAsText(), currentVersion)
-                    HttpStatusCode.NotFound -> SelfUpdateResult.Failed("上游还没有发布正式版")
-                    HttpStatusCode.Forbidden -> SelfUpdateResult.Failed("GitHub 接口限流，请稍后再试")
-                    HttpStatusCode.TooManyRequests -> SelfUpdateResult.Failed("请求太频繁，请稍后再试")
-                    else -> SelfUpdateResult.Failed("检查失败（HTTP ${response.status.value}）")
-                }
-            }.getOrElse { error ->
-                SelfUpdateResult.Failed("网络不可用：${error.message ?: "未知错误"}")
-            }
-        }
+    override suspend fun updateSource(): String =
+        normalizeRepo(preferences.read(UpdatePreferenceKeys.SelfUpdateRepo).orEmpty())
 
-    private fun parse(body: String, currentVersion: String): SelfUpdateResult {
-        val obj = runCatching { json.parseToJsonElement(body) as? JsonObject }.getOrNull()
-            ?: return SelfUpdateResult.Failed("返回内容无法解析")
-        val tag = (obj["tag_name"] as? JsonPrimitive)?.contentOrNull
-            ?.trim()
-            ?.removePrefix("v")
-            ?.removePrefix("V")
-            ?.takeIf { it.isNotBlank() }
-            ?: return SelfUpdateResult.Failed("发布信息缺少版本号")
-        val url = (obj["html_url"] as? JsonPrimitive)?.contentOrNull.orEmpty()
-        val notes = (obj["body"] as? JsonPrimitive)?.contentOrNull.orEmpty()
-        return if (isNewer(tag, currentVersion)) {
-            SelfUpdateResult.Available(
-                SelfUpdateInfo(versionName = tag, releaseUrl = url, notes = notes)
-            )
+    override suspend fun setUpdateSource(repo: String) {
+        val normalized = normalizeRepo(repo)
+        if (normalized.isBlank()) {
+            preferences.remove(UpdatePreferenceKeys.SelfUpdateRepo)
         } else {
-            SelfUpdateResult.UpToDate(currentVersion)
+            preferences.put(UpdatePreferenceKeys.SelfUpdateRepo, normalized)
         }
     }
 
+    override suspend fun checkLatest(currentVersion: String): SelfUpdateResult =
+        withContext(Dispatchers.Default) {
+            val repo = updateSource()
+            if (repo.isBlank()) {
+                return@withContext SelfUpdateResult.Failed("还没设置更新源：点下面「更新源」填 用户名/仓库名")
+            }
+            runCatching {
+                val release = runCatching { fetchMirror(repo) }.getOrNull() ?: fetchApi(repo)
+                if (isNewer(release.tag, currentVersion)) {
+                    SelfUpdateResult.Available(
+                        SelfUpdateInfo(
+                            versionName = release.tag,
+                            releaseUrl = "https://github.com/$repo/releases/latest",
+                            notes = release.notes,
+                            apkUrl = release.apkUrl,
+                            apkSize = release.apkSize,
+                        )
+                    )
+                } else {
+                    SelfUpdateResult.UpToDate(currentVersion)
+                }
+            }.getOrElse { error ->
+                SelfUpdateResult.Failed("检查失败：${error.message ?: "网络不可用"}")
+            }
+        }
+
+    /** 对返回内容做统一抽象，镜像和官方 API 的字段名不同。 */
+    private data class ReleaseSnapshot(
+        val tag: String,
+        val notes: String,
+        val apkUrl: String,
+        val apkSize: Long,
+    )
+
+    private suspend fun fetchMirror(repo: String): ReleaseSnapshot {
+        val response = http.get("$UNGH_BASE/repos/$repo/releases/latest")
+        if (response.status != HttpStatusCode.OK) {
+            error("更新源没有可用的 Release（HTTP ${response.status.value}）")
+        }
+        val root = json.parseToJsonElement(response.bodyAsText()) as? JsonObject
+            ?: error("返回内容无法解析")
+        val release = root["release"] as? JsonObject ?: error("更新源还没有发布 Release")
+        val tag = release.str("tag").orEmpty().trim().removePrefix("v").removePrefix("V")
+        if (tag.isBlank()) error("发布信息缺少版本号")
+        val assets = release["assets"] as? JsonArray ?: JsonArray(emptyList())
+        val apk = assets.mapNotNull { it as? JsonObject }.firstOrNull { asset ->
+            isApkAsset(asset.str("downloadUrl").orEmpty().substringAfterLast('/'))
+        }
+        return ReleaseSnapshot(
+            tag = tag,
+            notes = release.str("markdown").orEmpty(),
+            apkUrl = apk?.str("downloadUrl").orEmpty(),
+            apkSize = apk?.get("size")?.let { (it as? JsonPrimitive)?.longOrNull } ?: 0L,
+        )
+    }
+
+    private suspend fun fetchApi(repo: String): ReleaseSnapshot {
+        val response = http.get("$API_BASE/repos/$repo/releases/latest") {
+            header(HttpHeaders.Accept, "application/vnd.github+json")
+            header(HttpHeaders.UserAgent, "AppMarket")
+        }
+        when (response.status) {
+            HttpStatusCode.OK -> Unit
+            HttpStatusCode.NotFound -> error("更新源还没有发布 Release")
+            HttpStatusCode.Forbidden, HttpStatusCode.TooManyRequests ->
+                error("GitHub 接口限流，请稍后再试")
+            else -> error("检查失败（HTTP ${response.status.value}）")
+        }
+        val obj = json.parseToJsonElement(response.bodyAsText()) as? JsonObject
+            ?: error("返回内容无法解析")
+        val tag = obj.str("tag_name").orEmpty().trim().removePrefix("v").removePrefix("V")
+        if (tag.isBlank()) error("发布信息缺少版本号")
+        val assets = obj["assets"] as? JsonArray ?: JsonArray(emptyList())
+        val apk = assets.mapNotNull { it as? JsonObject }.firstOrNull { asset ->
+            isApkAsset(asset.str("name").orEmpty())
+        }
+        return ReleaseSnapshot(
+            tag = tag,
+            notes = obj.str("body").orEmpty(),
+            apkUrl = apk?.str("browser_download_url").orEmpty(),
+            apkSize = apk?.get("size")?.let { (it as? JsonPrimitive)?.longOrNull } ?: 0L,
+        )
+    }
+
+    private fun isApkAsset(name: String): Boolean =
+        name.endsWith(".apk", ignoreCase = true) &&
+            !name.contains("source", ignoreCase = true) &&
+            !name.contains("debug", ignoreCase = true)
+
+    private fun JsonObject.str(key: String): String? =
+        (this[key] as? JsonPrimitive)?.contentOrNull
+
+    /** 允许粘整条链接，只留 `owner/name` 两段。 */
+    private fun normalizeRepo(raw: String): String {
+        val cleaned = raw.trim()
+            .removePrefix("https://github.com/")
+            .removePrefix("http://github.com/")
+            .removePrefix("github.com/")
+            .removeSuffix(".git")
+            .trim('/')
+            .replace(" ", "")
+        val parts = cleaned.split('/').filter { it.isNotBlank() }
+        return if (parts.size == 2) parts.joinToString("/") else ""
+    }
+
     private companion object {
-        const val RELEASE_OWNER = "YXBwbWFya2V0"
-        const val RELEASE_REPO = "AppMarket"
-        const val RELEASE_API = "https://api.github.com/repos/$RELEASE_OWNER/$RELEASE_REPO/releases/latest"
+        const val API_BASE = "https://api.github.com"
+        const val UNGH_BASE = "https://ungh.cc"
     }
 }
 

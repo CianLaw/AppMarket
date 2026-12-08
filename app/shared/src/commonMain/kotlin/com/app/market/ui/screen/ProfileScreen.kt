@@ -37,7 +37,10 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.app.market.domain.model.account.GithubAccount
+import com.app.market.domain.model.download.DownloadMeta
+import com.app.market.domain.model.download.DownloadPhase
 import com.app.market.domain.model.update.SelfUpdateResult
+import com.app.market.domain.repository.DownloadRepository
 import com.app.market.domain.repository.GithubAccountRepository
 import com.app.market.domain.repository.LibraryRepository
 import com.app.market.domain.repository.SelfUpdateRepository
@@ -71,6 +74,7 @@ import com.app.market.resources.profile_update_checking
 import com.app.market.resources.profile_updates_none
 import com.app.market.resources.profile_updates_pending
 import com.app.market.ui.component.AppAsyncImage
+import com.app.market.ui.component.AppTextButton
 import com.app.market.ui.component.MainTabScaffold
 import com.app.market.ui.component.PageVerticalPadding
 import com.app.market.ui.component.SectionTitle
@@ -79,16 +83,19 @@ import misc.VersionInfo
 import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.koinInject
+import top.yukonga.miuix.kmp.basic.ButtonDefaults
 import top.yukonga.miuix.kmp.basic.Card
 import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.IconButton
 import top.yukonga.miuix.kmp.basic.Text
+import top.yukonga.miuix.kmp.basic.TextField
 import top.yukonga.miuix.kmp.icon.MiuixIcons
 import top.yukonga.miuix.kmp.icon.extended.Settings
 import top.yukonga.miuix.kmp.preference.ArrowPreference
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import top.yukonga.miuix.kmp.utils.overScrollVertical
 import top.yukonga.miuix.kmp.utils.scrollEndHaptic
+import top.yukonga.miuix.kmp.window.WindowDialog
 
 /**
  * 「我的」页：账号卡 + 本地应用管理入口 + 更多。
@@ -113,6 +120,7 @@ fun ProfileTab(
     val library = koinInject<LibraryRepository>()
     val github = koinInject<GithubAccountRepository>()
     val selfUpdate = koinInject<SelfUpdateRepository>()
+    val downloads = koinInject<DownloadRepository>()
     val scope = rememberCoroutineScope()
     val uriHandler = LocalUriHandler.current
     val account by github.account.collectAsState()
@@ -120,6 +128,9 @@ fun ProfileTab(
     var historyCount by remember { mutableIntStateOf(0) }
     var checking by remember { mutableStateOf(false) }
     var checkResult by remember { mutableStateOf<SelfUpdateResult?>(null) }
+    var updateSource by remember { mutableStateOf("") }
+    var showSourceDialog by remember { mutableStateOf(false) }
+    var selfUpdateStarted by remember { mutableStateOf(false) }
 
     val currentVersion = VersionInfo.VERSION_NAME
     val checkingText = stringResource(Res.string.profile_update_checking)
@@ -130,16 +141,33 @@ fun ProfileTab(
         github.current()
         favoritesCount = library.favorites().size
         historyCount = library.history().size
+        updateSource = selfUpdate.updateSource()
     }
 
     val updateAvailable = checkResult as? SelfUpdateResult.Available
+    val selfApkReady = updateAvailable?.info?.apkUrl?.isNotBlank() == true
+    val downloadStates by downloads.states.collectAsState()
+    val selfState = downloadStates[SELF_PACKAGE_NAME]
     val checkSummary = when {
         checking -> checkingText
+        selfState?.phase == DownloadPhase.FAILED ->
+            "下载失败：${selfState?.errorMessage?.ifBlank { "请重试" } ?: "请重试"}"
+        selfState?.isComplete == true -> "新版本已下载，等安装弹窗确认即可"
+        selfState?.phase == DownloadPhase.INSTALLING -> "正在调起安装…"
+        selfState != null && selfState?.phase in setOf(DownloadPhase.DOWNLOADING, DownloadPhase.QUEUED) ->
+            "正在下载新版本 ${selfState?.progress ?: 0}%"
+        selfUpdateStarted -> "已加入下载，点这里看进度"
+        selfApkReady -> {
+            val size = updateAvailable?.info?.apkSize ?: 0L
+            val sizeText = if (size > 0) "（${formatUpdateSize(size)}）" else ""
+            "发现 v${updateAvailable?.info?.versionName}${sizeText}，点这里下载并安装"
+        }
         updateAvailable != null -> stringResource(
             Res.string.profile_update_available,
             updateAvailable.info.versionName,
         )
         checkResult is SelfUpdateResult.Failed -> (checkResult as SelfUpdateResult.Failed).message
+        updateSource.isBlank() -> "$currentVersionText · 还没设置更新源"
         else -> currentVersionText
     }
 
@@ -228,17 +256,41 @@ fun ProfileTab(
                         summary = checkSummary,
                         onClick = {
                             val available = updateAvailable
-                            if (available != null && available.info.releaseUrl.isNotBlank()) {
-                                uriHandler.openUri(available.info.releaseUrl)
-                            } else if (!checking) {
-                                checking = true
-                                checkResult = null
-                                scope.launch {
-                                    checkResult = selfUpdate.checkLatest(currentVersion)
-                                    checking = false
+                            when {
+                                selfUpdateStarted -> onNavigateDownloads()
+                                available != null && available.info.apkUrl.isNotBlank() -> {
+                                    downloads.start(
+                                        DownloadMeta(
+                                            appId = SELF_APP_ID,
+                                            packageName = SELF_PACKAGE_NAME,
+                                            displayName = "AppMarket",
+                                            versionName = available.info.versionName,
+                                            versionCode = 0L,
+                                            url = available.info.apkUrl,
+                                            size = available.info.apkSize,
+                                            changeLog = available.info.notes.take(500),
+                                        )
+                                    )
+                                    selfUpdateStarted = true
+                                }
+                                available != null && available.info.releaseUrl.isNotBlank() -> {
+                                    uriHandler.openUri(available.info.releaseUrl)
+                                }
+                                !checking -> {
+                                    checking = true
+                                    checkResult = null
+                                    scope.launch {
+                                        checkResult = selfUpdate.checkLatest(currentVersion)
+                                        checking = false
+                                    }
                                 }
                             }
                         },
+                    )
+                    ArrowPreference(
+                        title = "更新源",
+                        summary = updateSource.ifBlank { "未设置 · 填 GitHub 的 用户名/仓库名" },
+                        onClick = { showSourceDialog = true },
                     )
                     ArrowPreference(
                         title = stringResource(Res.string.profile_help_feedback),
@@ -251,6 +303,76 @@ fun ProfileTab(
                         onClick = onNavigateAbout,
                     )
                 }
+            }
+        }
+    }
+
+    UpdateSourceDialog(
+        show = showSourceDialog,
+        initial = updateSource,
+        onDismiss = { showSourceDialog = false },
+        onSave = { value ->
+            showSourceDialog = false
+            scope.launch {
+                selfUpdate.setUpdateSource(value)
+                updateSource = selfUpdate.updateSource()
+                checkResult = null
+                selfUpdateStarted = false
+            }
+        },
+    )
+}
+
+private const val SELF_APP_ID = 1L
+private const val SELF_PACKAGE_NAME = "com.app.market"
+
+private fun formatUpdateSize(bytes: Long): String {
+    val mb = bytes / 1024.0 / 1024.0
+    return if (mb >= 1) "${((mb * 10).toInt() / 10.0)} MB" else "${bytes / 1024} KB"
+}
+
+/**
+ * 填更新源：粘 `owner/repo` 或整条仓库链接都行，保存时后端会归一化。
+ */
+@Composable
+private fun UpdateSourceDialog(
+    show: Boolean,
+    initial: String,
+    onDismiss: () -> Unit,
+    onSave: (String) -> Unit,
+) {
+    var value by remember(show, initial) { mutableStateOf(initial) }
+    WindowDialog(
+        show = show,
+        title = "更新源",
+        onDismissRequest = onDismiss,
+    ) {
+        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Text(
+                text = "填你自己的 GitHub 仓库（用户名/仓库名）。发布新版本时把 APK 传到 Release、tag 写成 v2.4.1 这种格式，应用内就能检测到并直接下载安装。",
+                color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                style = MiuixTheme.textStyles.body2,
+            )
+            TextField(
+                value = value,
+                onValueChange = { value = it },
+                label = "例如 yourname/AppMarket",
+                singleLine = true,
+                modifier = Modifier.fillMaxWidth(),
+            )
+            Row(modifier = Modifier.fillMaxWidth()) {
+                AppTextButton(
+                    text = "取消",
+                    onClick = onDismiss,
+                    modifier = Modifier.weight(1f),
+                )
+                Spacer(Modifier.width(12.dp))
+                AppTextButton(
+                    text = "保存",
+                    colors = ButtonDefaults.textButtonColorsPrimary(),
+                    onClick = { onSave(value) },
+                    modifier = Modifier.weight(1f),
+                )
             }
         }
     }

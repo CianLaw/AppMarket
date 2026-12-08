@@ -20,4 +20,7 @@ object UpdatePreferenceKeys {
     val PermanentIgnores = StringPreferenceKey(NS, "permanent_ignores")
     val OnceIgnores = StringPreferenceKey(NS, "once_ignores")
     val CachedUpdates = StringPreferenceKey(NS, "cached_updates")
+
+    /** 应用自更新的仓库（owner/name），与「更新页的来源筛选」无关。 */
+    val SelfUpdateRepo = StringPreferenceKey(NS, "self_update_repo")
 }
