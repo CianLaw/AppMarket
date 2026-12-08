@@ -52,7 +52,7 @@ import top.yukonga.miuix.kmp.preference.SwitchPreference
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import top.yukonga.miuix.kmp.utils.overScrollVertical
 import top.yukonga.miuix.kmp.utils.scrollEndHaptic
-import top.yukonga.miuix.kmp.window.WindowDialog
+import com.app.market.ui.component.GlassDialog
 
 @Composable
 fun InstallerSettingsScreen(
@@ -154,7 +154,7 @@ fun InstallerSettingsScreen(
         }
     }
 
-    WindowDialog(
+    GlassDialog(
         show = state.showInstallerPicker,
         title = stringResource(Res.string.installer_pick),
         onDismissRequest = viewModel::dismissThirdPartyInstallerPicker,

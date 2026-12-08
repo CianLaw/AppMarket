@@ -59,7 +59,7 @@ import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import top.yukonga.miuix.kmp.utils.overScrollVertical
 import top.yukonga.miuix.kmp.utils.scrollEndHaptic
-import top.yukonga.miuix.kmp.window.WindowDialog
+import com.app.market.ui.component.GlassDialog
 
 @Composable
 fun SavedPackagesScreen(
@@ -154,7 +154,7 @@ private fun InstallWaitingDialog(
     show: Boolean,
     packageName: String,
 ) {
-    WindowDialog(
+    GlassDialog(
         show = show,
         title = stringResource(Res.string.installing_short),
         onDismissRequest = {},
@@ -180,7 +180,7 @@ private fun InstallSuccessDialog(
     packageName: String,
     onDismiss: () -> Unit,
 ) {
-    WindowDialog(
+    GlassDialog(
         show = show,
         title = stringResource(Res.string.install_success_title),
         onDismissRequest = onDismiss,
@@ -209,7 +209,7 @@ private fun DeleteSavedPackageDialog(
     onDismiss: () -> Unit,
     onDelete: () -> Unit,
 ) {
-    WindowDialog(
+    GlassDialog(
         show = show,
         title = stringResource(Res.string.delete),
         onDismissRequest = onDismiss,

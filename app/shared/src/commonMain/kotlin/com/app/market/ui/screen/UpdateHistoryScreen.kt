@@ -74,7 +74,7 @@ import top.yukonga.miuix.kmp.icon.extended.Delete
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import top.yukonga.miuix.kmp.utils.overScrollVertical
 import top.yukonga.miuix.kmp.utils.scrollEndHaptic
-import top.yukonga.miuix.kmp.window.WindowDialog
+import com.app.market.ui.component.GlassDialog
 
 /** 同一天的历史记录分组（[entries] 保持新→旧）。 */
 private data class HistoryDayGroup(val date: LocalDate, val entries: List<UpdateHistoryEntry>)
@@ -162,7 +162,7 @@ fun UpdateHistoryScreen(
         }
     }
 
-    WindowDialog(
+    GlassDialog(
         show = showClearDialog,
         title = stringResource(Res.string.update_history_clear),
         summary = stringResource(Res.string.update_history_clear_confirm),

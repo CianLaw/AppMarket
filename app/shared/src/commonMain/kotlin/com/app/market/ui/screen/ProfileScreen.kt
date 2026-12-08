@@ -119,7 +119,7 @@ import top.yukonga.miuix.kmp.preference.ArrowPreference
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import top.yukonga.miuix.kmp.utils.overScrollVertical
 import top.yukonga.miuix.kmp.utils.scrollEndHaptic
-import top.yukonga.miuix.kmp.window.WindowDialog
+import com.app.market.ui.component.GlassDialog
 
 /**
  * 「我的」页：账号卡 + 本地应用管理入口 + 更多。
@@ -398,7 +398,7 @@ private fun UpdateSourceDialog(
     onSave: (String) -> Unit,
 ) {
     var value by remember(show, initial) { mutableStateOf(initial) }
-    WindowDialog(
+    GlassDialog(
         show = show,
         title = stringResource(Res.string.profile_update_source),
         onDismissRequest = onDismiss,

@@ -78,7 +78,7 @@ import top.yukonga.miuix.kmp.preference.WindowDropdownPreference
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import top.yukonga.miuix.kmp.utils.overScrollVertical
 import top.yukonga.miuix.kmp.utils.scrollEndHaptic
-import top.yukonga.miuix.kmp.window.WindowDialog
+import com.app.market.ui.component.GlassDialog
 
 private val TabRowBottomPadding = 6.dp
 
@@ -416,7 +416,7 @@ private fun SaveTemplateDialog(
     onSave: (String) -> Unit,
 ) {
     var name by remember(show, defaultName) { mutableStateOf(defaultName) }
-    WindowDialog(
+    GlassDialog(
         show = show,
         title = stringResource(Res.string.profile_save_template),
         onDismissRequest = onDismiss,
@@ -458,7 +458,7 @@ private fun DeleteTemplateDialog(
     onDismiss: () -> Unit,
     onDelete: (String) -> Unit,
 ) {
-    WindowDialog(
+    GlassDialog(
         show = show,
         title = stringResource(Res.string.delete),
         onDismissRequest = onDismiss,

@@ -197,7 +197,7 @@ import top.yukonga.miuix.kmp.icon.MiuixIcons
 import top.yukonga.miuix.kmp.icon.extended.More
 import top.yukonga.miuix.kmp.icon.extended.Play
 import top.yukonga.miuix.kmp.overlay.OverlayListPopup
-import top.yukonga.miuix.kmp.window.WindowDialog
+import com.app.market.ui.component.GlassDialog
 import top.yukonga.miuix.kmp.squircle.squircleBackground
 import top.yukonga.miuix.kmp.squircle.squircleClip
 import top.yukonga.miuix.kmp.squircle.squircleSurface
@@ -847,7 +847,7 @@ private fun AppDetailContent(
 
     // 评论用居中窗口而不是底部抽屉：入口在评论数那一格，弹层出现在点击处附近，
     // 而不是从屏幕底下推上来。
-    WindowDialog(
+    GlassDialog(
         show = showCommentsSheet,
         title = commentsTitle,
         onDismissRequest = { showCommentsSheet = false },
@@ -884,7 +884,7 @@ private fun AppDetailContent(
     }
 
     // 促销详情同样收进居中窗口，跟随点击的那张卡片出现，不再从底部整屏推上来。
-    WindowDialog(
+    GlassDialog(
         show = showPromotionSheet && sheetPromotion != null,
         onDismissRequest = { showPromotionSheet = false },
         insideMargin = DpSize(0.dp, 24.dp),

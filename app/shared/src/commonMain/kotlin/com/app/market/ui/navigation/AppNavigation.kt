@@ -116,7 +116,7 @@ fun AppNavigation(
     }
 
     CompositionLocalProvider(LocalNavigator provides navigator) {
-        NavDisplay(
+            NavDisplay(
             backStack = backStack,
             onBack = { navigator.pop() },
             effects = NavDisplayEffects(

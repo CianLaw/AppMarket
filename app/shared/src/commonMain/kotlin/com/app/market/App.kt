@@ -41,6 +41,9 @@ import com.app.market.resources.install_permission_settings_unavailable
 import com.app.market.resources.install_permission_title
 import com.app.market.resources.installer_delta_fallback_toast
 import com.app.market.ui.component.AppTextButton
+import com.app.market.ui.component.ProvideGlassDialog
+import com.app.market.ui.component.rememberGlassDialogBackdrop
+import com.app.market.ui.component.rememberGlassDialogState
 import com.app.market.ui.navigation.AppNavigation
 import com.app.market.ui.theme.LocalEnableBlur
 import com.app.market.ui.theme.LocalEnableFloatingBottomBar
@@ -56,7 +59,7 @@ import top.yukonga.miuix.kmp.theme.ColorSchemeMode
 import top.yukonga.miuix.kmp.theme.LocalContentColor
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import top.yukonga.miuix.kmp.theme.ThemeController
-import top.yukonga.miuix.kmp.window.WindowDialog
+import com.app.market.ui.component.GlassDialog
 
 @Composable
 fun App(
@@ -121,30 +124,36 @@ fun App(
             LocalEnableFloatingBottomBarBlur provides enableFloatingBottomBarBlur,
             LocalEnableNavigationBadge provides enableNavigationBadge,
         ) {
-            AppNavigation(
-                externalDetailPackageName = externalDetailPackageName,
-                externalDetailQuery = externalDetailQuery,
-                onExternalDetailConsumed = onExternalDetailConsumed,
-                externalSearchKeyword = externalSearchKeyword,
-                onExternalSearchConsumed = onExternalSearchConsumed,
-                externalOpenDownloads = externalOpenDownloads,
-                onExternalDownloadsConsumed = onExternalDownloadsConsumed,
-            )
-            InstallFailureDialog(
-                show = failureMessage != null,
-                message = failureMessage ?: retainedFailureMessage,
-                onDismiss = downloads::consumePendingUserAction,
-            )
-            UnknownSourcesPermissionDialog(
-                show = pendingUserAction == InstallUserAction.GrantUnknownSourcesPermission,
-                onDismiss = downloads::consumePendingUserAction,
-                onOpenSettings = {
-                    downloads.consumePendingUserAction()
-                    if (!uiPlatform.openUnknownSourcesSettings()) {
-                        uiPlatform.showToast(settingsUnavailableMessage)
-                    }
-                },
-            )
+            // 所有弹窗共用同一套液态玻璃材质（与底部悬浮导航栏完全同款），
+            // 因此宿主放在导航栈之外，覆盖整页。
+            val glassState = rememberGlassDialogState()
+            val glassBackdrop = rememberGlassDialogBackdrop()
+            ProvideGlassDialog(state = glassState, backdrop = glassBackdrop) {
+                AppNavigation(
+                    externalDetailPackageName = externalDetailPackageName,
+                    externalDetailQuery = externalDetailQuery,
+                    onExternalDetailConsumed = onExternalDetailConsumed,
+                    externalSearchKeyword = externalSearchKeyword,
+                    onExternalSearchConsumed = onExternalSearchConsumed,
+                    externalOpenDownloads = externalOpenDownloads,
+                    onExternalDownloadsConsumed = onExternalDownloadsConsumed,
+                )
+                InstallFailureDialog(
+                    show = failureMessage != null,
+                    message = failureMessage ?: retainedFailureMessage,
+                    onDismiss = downloads::consumePendingUserAction,
+                )
+                UnknownSourcesPermissionDialog(
+                    show = pendingUserAction == InstallUserAction.GrantUnknownSourcesPermission,
+                    onDismiss = downloads::consumePendingUserAction,
+                    onOpenSettings = {
+                        downloads.consumePendingUserAction()
+                        if (!uiPlatform.openUnknownSourcesSettings()) {
+                            uiPlatform.showToast(settingsUnavailableMessage)
+                        }
+                    },
+                )
+            }
         }
     }
 }
@@ -155,7 +164,7 @@ private fun InstallFailureDialog(
     message: String,
     onDismiss: () -> Unit,
 ) {
-    WindowDialog(
+    GlassDialog(
         show = show,
         title = stringResource(Res.string.install_failed_title),
         onDismissRequest = onDismiss,
@@ -190,7 +199,7 @@ private fun UnknownSourcesPermissionDialog(
     onDismiss: () -> Unit,
     onOpenSettings: () -> Unit,
 ) {
-    WindowDialog(
+    GlassDialog(
         show = show,
         title = stringResource(Res.string.install_permission_title),
         onDismissRequest = onDismiss,
