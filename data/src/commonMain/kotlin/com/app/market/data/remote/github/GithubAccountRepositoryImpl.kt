@@ -10,6 +10,7 @@ import io.ktor.client.request.header
 import io.ktor.client.statement.bodyAsText
 import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpStatusCode
+import io.ktor.http.encodeURLPathPart
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -60,33 +61,62 @@ internal class GithubAccountRepositoryImpl(
                         }
                     )
                 }
-                val body = response.bodyAsText()
-                val obj = json.parseToJsonElement(body) as? JsonObject
-                    ?: error("GitHub 返回内容无法解析")
-                val login = obj.stringOrNull("login")?.takeIf { it.isNotBlank() }
+                val account = parseProfile(response.bodyAsText(), verified = true)
                     ?: error("未拿到账号信息")
-                val account = GithubAccount(
-                    login = login,
-                    name = obj.stringOrNull("name").orEmpty(),
-                    avatarUrl = obj.stringOrNull("avatar_url").orEmpty(),
-                    verified = true,
-                )
                 saveAccount(account, trimmed)
                 account
             }
         }
 
+    /**
+     * 不填 Token 也能用：只要用户名存在，就去拉一次公开资料，
+     * 保证「我的」页显示的是 GitHub 上真实的头像和昵称；失败则退回只用昵称。
+     */
     override suspend fun signInLocally(username: String): GithubAccount =
         withContext(Dispatchers.Default) {
+            val trimmed = username.trim()
+            val remote = if (trimmed.isEmpty()) {
+                null
+            } else {
+                runCatching {
+                    val response = http.get("https://api.github.com/users/${trimmed.encodeURLPathPart()}") {
+                        header(HttpHeaders.Accept, "application/vnd.github+json")
+                        header(HttpHeaders.UserAgent, "AppMarket")
+                    }
+                    if (response.status == HttpStatusCode.OK) {
+                        parseProfile(response.bodyAsText(), verified = false)
+                    } else {
+                        null
+                    }
+                }.getOrNull()
+            }
+            val login = remote?.login?.takeIf { it.isNotBlank() } ?: trimmed
             val account = GithubAccount(
-                login = username.trim(),
-                name = "",
-                avatarUrl = "",
-                verified = false,
+                login = login,
+                name = remote?.name.orEmpty(),
+                // 头像地址不必走 API（API 未登录每小时只有 60 次，很容易被限流）。
+                // github.com/<用户名>.png 是公开头像地址，直接能显示真实头像。
+                avatarUrl = remote?.avatarUrl?.takeIf { it.isNotBlank() }
+                    ?: publicAvatarUrl(login),
+                verified = remote != null,
             )
             saveAccount(account, token = null)
             account
         }
+
+    private fun publicAvatarUrl(login: String): String =
+        if (login.isBlank()) "" else "https://github.com/${login.encodeURLPathPart()}.png?size=200"
+
+    private fun parseProfile(body: String, verified: Boolean): GithubAccount? {
+        val obj = json.parseToJsonElement(body) as? JsonObject ?: return null
+        val login = obj.stringOrNull("login")?.takeIf { it.isNotBlank() } ?: return null
+        return GithubAccount(
+            login = login,
+            name = obj.stringOrNull("name").orEmpty(),
+            avatarUrl = obj.stringOrNull("avatar_url").orEmpty(),
+            verified = verified,
+        )
+    }
 
     override suspend fun signOut() = withContext(Dispatchers.Default) {
         preferences.remove(LibraryPreferenceKeys.GithubUser)

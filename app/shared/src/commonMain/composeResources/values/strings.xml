@@ -280,9 +280,9 @@
     <string name="profile_not_signed_in">Not signed in</string>
     <string name="profile_sign_in">Sign in</string>
     <string name="profile_sign_out">Sign out</string>
-    <string name="profile_sign_in_hint">Sign in with GitHub to label your favorites and history</string>
+    <string name="profile_sign_in_hint">Sign in to label favorites &amp; history</string>
     <string name="profile_signed_in_github">GitHub · @%1$s</string>
-    <string name="profile_signed_in_local">Local nickname · %1$s</string>
+    <string name="profile_signed_in_local">Unverified · %1$s</string>
     <string name="profile_github_title">Sign in with GitHub</string>
     <string name="profile_github_why_title">What the account is used for</string>
     <string name="profile_github_why_body">The account is stored only on this device and is used to label your favorites and browsing history. Nothing is uploaded to any server.</string>
@@ -292,7 +292,7 @@
     <string name="profile_github_token_hint">ghp_…</string>
     <string name="profile_github_token_help">Create a read-only token in GitHub Settings → Developer settings → Personal access tokens. It is saved on this device only.</string>
     <string name="profile_github_sign_in_token">Verify with token</string>
-    <string name="profile_github_sign_in_local">Save username only</string>
+    <string name="profile_github_sign_in_local">Sign in with username (fetch avatar)</string>
     <string name="profile_github_signing_in">Verifying…</string>
     <string name="profile_remove">Remove</string>
     <string name="profile_favorites_empty">No favorites yet</string>

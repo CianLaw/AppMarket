@@ -114,7 +114,9 @@ import com.app.market.resources.app_update_time
 import com.app.market.resources.app_version
 import com.app.market.resources.cancel_download
 import com.app.market.resources.comments_and_scores
+import com.app.market.resources.collapse_change_log
 import com.app.market.resources.date_full
+import com.app.market.resources.expand_change_log
 import com.app.market.resources.download_count
 import com.app.market.resources.featured_offers
 import com.app.market.resources.historical_versions
@@ -608,6 +610,9 @@ private fun AppDetailContent(
     val introduction = current.introduction.ifBlank { current.brief }
     // 离线规则生成，进入页面即有，不需要点开才计算
     val smartBrief = rememberSmartBrief(current)
+    // 长区块默认收起，避免详情页一屏塞满；点「展开」看全部
+    var appInfoExpanded by rememberSaveable(current.app.appId) { mutableStateOf(false) }
+    var commentsExpanded by rememberSaveable(current.app.appId) { mutableStateOf(false) }
     val stripNameSubtitle = LocalStripAppNameSubtitle.current
     val uriHandler = LocalUriHandler.current
     var showCommentsSheet by rememberSaveable(current.app.appId) { mutableStateOf(false) }
@@ -699,23 +704,34 @@ private fun AppDetailContent(
                                 ),
                             )
                         }
-                        if (current.registrationNum.isNotBlank()) {
-                            InfoLine(registrationLabel, current.registrationNum)
+                        val hasMoreInfo = current.registrationNum.isNotBlank() ||
+                                current.privacyUrl.isNotBlank() ||
+                                current.app.source == AppSource.WANDOUJIA
+                        if (appInfoExpanded) {
+                            if (current.registrationNum.isNotBlank()) {
+                                InfoLine(registrationLabel, current.registrationNum)
+                            }
+                            if (current.privacyUrl.isNotBlank()) {
+                                InfoLine(
+                                    label = privacyLabel,
+                                    value = tapToOpenText,
+                                    valueColor = MiuixTheme.colorScheme.primary,
+                                    onValueClick = { uriHandler.openUri(current.privacyUrl) },
+                                )
+                            }
+                            if (current.app.source == AppSource.WANDOUJIA) {
+                                InfoLine(
+                                    label = historicalVersionsLabel,
+                                    value = historicalVersionsSummary,
+                                    valueColor = MiuixTheme.colorScheme.primary,
+                                    onValueClick = { onOpenHistory(current.app) },
+                                )
+                            }
                         }
-                        if (current.privacyUrl.isNotBlank()) {
-                            InfoLine(
-                                label = privacyLabel,
-                                value = tapToOpenText,
-                                valueColor = MiuixTheme.colorScheme.primary,
-                                onValueClick = { uriHandler.openUri(current.privacyUrl) },
-                            )
-                        }
-                        if (current.app.source == AppSource.WANDOUJIA) {
-                            InfoLine(
-                                label = historicalVersionsLabel,
-                                value = historicalVersionsSummary,
-                                valueColor = MiuixTheme.colorScheme.primary,
-                                onValueClick = { onOpenHistory(current.app) },
+                        if (hasMoreInfo) {
+                            SectionToggle(
+                                expanded = appInfoExpanded,
+                                onToggle = { appInfoExpanded = !appInfoExpanded },
                             )
                         }
                     }
@@ -725,7 +741,7 @@ private fun AppDetailContent(
 
         if (showComments && current.comments.isNotEmpty()) {
             item(key = "comments") {
-                val displayedComments = current.comments.take(2)
+                val displayedComments = current.comments.take(if (commentsExpanded) 4 else 1)
                 DetailSection(
                     title = commentsTitle,
                 ) {
@@ -753,6 +769,12 @@ private fun AppDetailContent(
                                 displayedComments.forEach { comment ->
                                     CommentContent(comment)
                                 }
+                            }
+                            if (current.comments.size > 1) {
+                                SectionToggle(
+                                    expanded = commentsExpanded,
+                                    onToggle = { commentsExpanded = !commentsExpanded },
+                                )
                             }
                             if (current.comments.size > 2) {
                                 Text(
@@ -1341,13 +1363,33 @@ private fun DrawScope.drawPromotionBackground(painter: Painter) {
     }
 }
 
+/** 长区块统一的「展开 / 收起」按钮，右对齐。 */
+@Composable
+private fun SectionToggle(
+    expanded: Boolean,
+    onToggle: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Text(
+        text = stringResource(
+            if (expanded) Res.string.collapse_change_log else Res.string.expand_change_log,
+        ),
+        modifier = modifier
+            .fillMaxWidth()
+            .clickable(onClick = onToggle)
+            .padding(vertical = 2.dp),
+        color = MiuixTheme.colorScheme.primary,
+        style = MiuixTheme.textStyles.main.copy(lineHeight = 22.sp),
+        textAlign = TextAlign.End,
+    )
+}
+
 @Composable
 private fun IntroductionSummary(
     text: String,
 ) {
     var expanded by remember(text) { mutableStateOf(false) }
     var hasVisualOverflow by remember(text) { mutableStateOf(false) }
-    val showMore = !expanded && hasVisualOverflow
     val descriptionStyle = MiuixTheme.textStyles.paragraph.copy(lineHeight = 22.sp)
     Box(
         modifier = Modifier
@@ -1355,46 +1397,25 @@ private fun IntroductionSummary(
             .fillMaxWidth(),
     ) {
         Card(Modifier.fillMaxWidth(), insideMargin = PaddingValues(16.dp)) {
-            val surface = MiuixTheme.colorScheme.surfaceContainer
-            Box(Modifier.fillMaxWidth()) {
+            Column(Modifier.fillMaxWidth()) {
                 Text(
                     text = text,
                     modifier = Modifier.fillMaxWidth(),
                     color = MiuixTheme.colorScheme.onSurface,
                     style = descriptionStyle,
                     maxLines = if (expanded) Int.MAX_VALUE else 3,
-                    overflow = TextOverflow.Clip,
+                    overflow = TextOverflow.Ellipsis,
                     onTextLayout = { result ->
                         if (!expanded) hasVisualOverflow = result.hasVisualOverflow
                     },
                 )
-                if (showMore) {
-                    Row(
-                        modifier = Modifier
-                            .align(Alignment.BottomEnd)
-                            .height(IntrinsicSize.Min)
-                            .clickable { expanded = true },
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Box(
-                            Modifier
-                                .width(58.dp)
-                                .fillMaxHeight()
-                                .background(
-                                    Brush.horizontalGradient(
-                                        0f to Color.Transparent,
-                                        1f to surface,
-                                    ),
-                                ),
-                        )
-                        Text(
-                            text = stringResource(Res.string.view_more),
-                            modifier = Modifier.background(surface),
-                            color = MiuixTheme.colorScheme.primary,
-                            style = descriptionStyle,
-                            maxLines = 1,
-                        )
-                    }
+                // 「展开/收起」放在正文下方独立一行：不再压住最后一行文字
+                if (hasVisualOverflow) {
+                    SectionToggle(
+                        expanded = expanded,
+                        onToggle = { expanded = !expanded },
+                        modifier = Modifier.padding(top = 4.dp),
+                    )
                 }
             }
         }

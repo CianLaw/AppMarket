@@ -307,18 +307,18 @@ private fun Avatar(account: GithubAccount?) {
             .background(MiuixTheme.colorScheme.surface),
         contentAlignment = Alignment.Center,
     ) {
+        // 图标兜底打底：头像地址 404 或断网时不会留一个空白圆圈
+        Image(
+            painter = painterResource(Res.drawable.ic_launcher),
+            contentDescription = stringResource(Res.string.app_name),
+            modifier = Modifier.size(40.dp),
+        )
         if (avatarUrl.isNotBlank()) {
             AppAsyncImage(
                 url = avatarUrl,
                 contentDescription = null,
-                modifier = Modifier.size(56.dp).clip(CircleShape),
+                modifier = Modifier.matchParentSize().clip(CircleShape),
                 contentScale = ContentScale.Crop,
-            )
-        } else {
-            Image(
-                painter = painterResource(Res.drawable.ic_launcher),
-                contentDescription = stringResource(Res.string.app_name),
-                modifier = Modifier.size(40.dp),
             )
         }
     }

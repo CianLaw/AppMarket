@@ -281,9 +281,9 @@
     <string name="profile_not_signed_in">未登录</string>
     <string name="profile_sign_in">登录</string>
     <string name="profile_sign_out">退出登录</string>
-    <string name="profile_sign_in_hint">登录 GitHub 后可为收藏与浏览记录署名</string>
+    <string name="profile_sign_in_hint">登录后收藏与浏览记录可署名</string>
     <string name="profile_signed_in_github">GitHub · @%1$s</string>
-    <string name="profile_signed_in_local">本地昵称 · %1$s</string>
+    <string name="profile_signed_in_local">未验证 · %1$s</string>
     <string name="profile_github_title">登录 GitHub</string>
     <string name="profile_github_why_title">这个账号用来做什么</string>
     <string name="profile_github_why_body">账号只保存在本机，用于给你的收藏和浏览记录署名；不会上传到任何服务器。</string>
@@ -293,7 +293,7 @@
     <string name="profile_github_token_hint">ghp_…</string>
     <string name="profile_github_token_help">在 GitHub 设置 → Developer settings → Personal access tokens 生成一个只读 token 粘贴进来即可，只保存在本机。</string>
     <string name="profile_github_sign_in_token">用 Token 验证登录</string>
-    <string name="profile_github_sign_in_local">仅保存用户名</string>
+    <string name="profile_github_sign_in_local">用用户名登录（自动读取头像）</string>
     <string name="profile_github_signing_in">正在验证…</string>
     <string name="profile_remove">移除</string>
     <string name="profile_favorites_empty">还没有收藏的应用</string>
