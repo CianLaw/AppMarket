@@ -33,6 +33,8 @@
     <string name="reinstall">Redownload</string>
     <string name="cancel_download">Cancel download</string>
     <string name="more_options">More options</string>
+    <string name="share_app">Share</string>
+    <string name="share_failed">No app available to share</string>
     <string name="open_in_other_app_store">Open in another app store</string>
     <string name="no_other_app_store">No other app store was found</string>
     <string name="save_image">Save image</string>
@@ -76,6 +78,11 @@
     <string name="general">General</string>
     <string name="theme">Theme</string>
     <string name="theme_summary">Appearance and navigation behavior</string>
+    <string name="theme_color_mode">Appearance</string>
+    <string name="theme_color_mode_summary">Follow the system, or force light / dark</string>
+    <string name="theme_color_mode_system">Follow system</string>
+    <string name="theme_color_mode_light">Light</string>
+    <string name="theme_color_mode_dark">Dark</string>
     <string name="theme_enable_blur">Blur</string>
     <string name="theme_enable_blur_summary">Use blurred surfaces where supported</string>
     <string name="theme_floating_bottom_bar">Floating bottom bar</string>
@@ -221,6 +228,14 @@
     <string name="package_name">Package name</string>
 
     <!-- Ignored apps -->
+    <string name="installed_apps">Installed apps</string>
+    <string name="installed_apps_summary">Apps on this device</string>
+    <string name="installed_apps_search_hint">Search by name or package</string>
+    <string name="installed_apps_show_system">Show system apps</string>
+    <string name="installed_apps_empty">No matching app</string>
+    <string name="installed_apps_error">Failed to read installed apps, check the app-list permission</string>
+    <string name="installed_apps_open">Open</string>
+    <string name="installed_apps_uninstall">Uninstall</string>
     <string name="ignored_apps">Ignored updates</string>
     <string name="ignored_apps_summary">View and restore updates you've ignored</string>
     <string name="ignored_permanent">Permanently ignored</string>

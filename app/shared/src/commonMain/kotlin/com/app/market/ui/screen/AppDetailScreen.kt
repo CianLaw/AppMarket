@@ -133,6 +133,8 @@ import com.app.market.resources.no_other_app_store
 import com.app.market.resources.num_comments
 import com.app.market.resources.open
 import com.app.market.resources.open_in_other_app_store
+import com.app.market.resources.share_app
+import com.app.market.resources.share_failed
 import com.app.market.resources.open_link_failed
 import com.app.market.resources.package_name
 import com.app.market.resources.preview
@@ -295,6 +297,7 @@ fun AppDetailScreen(
     val saveFailedText = stringResource(Res.string.image_save_failed)
     val saveUnsupportedText = stringResource(Res.string.image_save_unsupported)
     val noOtherAppStoreText = stringResource(Res.string.no_other_app_store)
+    val shareFailedText = stringResource(Res.string.share_failed)
     val canOpenOtherAppStore = uiPlatform.packageInstallationSupported
     val openInOtherAppStore: (String) -> Unit = { targetPackageName ->
         if (!uiPlatform.openInOtherAppStore(targetPackageName)) {
@@ -420,7 +423,7 @@ fun AppDetailScreen(
                             minHeight = 32.dp,
                         )
                     }
-                    if (current != null && (canOpenOtherAppStore || canRedownload || canCancelDownload)) {
+                    if (current != null) {
                         DetailMoreMenu(
                             canOpenOtherAppStore = canOpenOtherAppStore,
                             canRedownload = canRedownload,
@@ -428,6 +431,12 @@ fun AppDetailScreen(
                             onOpenOtherAppStore = { openInOtherAppStore(current.app.packageName) },
                             onRedownload = { viewModel.redownload(current.app) },
                             onClearDownload = { viewModel.clearDownload(current.app.packageName) },
+                            onShare = {
+                                val text = current.app.displayName + " · " + current.app.packageName
+                                if (!uiPlatform.shareText(text, current.app.displayName)) {
+                                    uiPlatform.showToast(shareFailedText)
+                                }
+                            },
                             modifier = Modifier.padding(start = 8.dp),
                         )
                     }
@@ -446,6 +455,12 @@ fun AppDetailScreen(
                                 onOpenOtherAppStore = { openInOtherAppStore(current.app.packageName) },
                                 onRedownload = { viewModel.redownload(current.app) },
                                 onClearDownload = { viewModel.clearDownload(current.app.packageName) },
+                                onShare = {
+                                    val text = current.app.displayName + " · " + current.app.packageName
+                                    if (!uiPlatform.shareText(text, current.app.displayName)) {
+                                        uiPlatform.showToast(shareFailedText)
+                                    }
+                                },
                                 onAction = {
                                     when (actionKind) {
                                         AppActionKind.OPEN -> viewModel.openApp(current.app)
@@ -1458,6 +1473,7 @@ private fun AppDetailHeading(
     onCancel: (String) -> Unit,
     onRedownload: () -> Unit,
     onClearDownload: () -> Unit,
+    onShare: () -> Unit,
     onSaveImage: (String, String) -> Unit,
 ) {
     Row(
@@ -1518,16 +1534,15 @@ private fun AppDetailHeading(
                     onCancel = onCancel,
                     minHeight = 32.dp,
                 )
-                if (canOpenOtherAppStore || canRedownload || canCancelDownload) {
-                    DetailMoreMenu(
-                        canOpenOtherAppStore = canOpenOtherAppStore,
-                        canRedownload = canRedownload,
-                        canCancelDownload = canCancelDownload,
-                        onOpenOtherAppStore = onOpenOtherAppStore,
-                        onRedownload = onRedownload,
-                        onClearDownload = onClearDownload,
-                    )
-                }
+                DetailMoreMenu(
+                    canOpenOtherAppStore = canOpenOtherAppStore,
+                    canRedownload = canRedownload,
+                    canCancelDownload = canCancelDownload,
+                    onOpenOtherAppStore = onOpenOtherAppStore,
+                    onRedownload = onRedownload,
+                    onClearDownload = onClearDownload,
+                    onShare = onShare,
+                )
             }
         }
     }
@@ -1542,6 +1557,7 @@ private fun DetailMoreMenu(
     onOpenOtherAppStore: () -> Unit,
     onRedownload: () -> Unit,
     onClearDownload: () -> Unit,
+    onShare: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     var showMenu by remember { mutableStateOf(false) }
@@ -1568,10 +1584,21 @@ private fun DetailMoreMenu(
         ) {
             ListPopupColumn {
                 val optionSize =
-                    (if (canOpenOtherAppStore) 1 else 0) +
+                    1 +
+                            (if (canOpenOtherAppStore) 1 else 0) +
                             (if (canRedownload) 1 else 0) +
                             (if (canCancelDownload) 1 else 0)
                 var optionIndex = 0
+                DropdownImpl(
+                    text = stringResource(Res.string.share_app),
+                    optionSize = optionSize,
+                    isSelected = false,
+                    index = optionIndex++,
+                    onSelectedIndexChange = {
+                        showMenu = false
+                        onShare()
+                    },
+                )
                 if (canOpenOtherAppStore) {
                     DropdownImpl(
                         text = stringResource(Res.string.open_in_other_app_store),

@@ -92,6 +92,8 @@ import com.app.market.resources.profile_update_available
 import com.app.market.resources.save
 import com.app.market.resources.profile_update_checking
 import com.app.market.resources.profile_updates_none
+import com.app.market.resources.installed_apps
+import com.app.market.resources.installed_apps_summary
 import com.app.market.resources.profile_updates_pending
 import com.app.market.domain.model.error.AppFailureCode
 import com.app.market.ui.component.AppAsyncImage
@@ -134,6 +136,7 @@ fun ProfileTab(
     onNavigateDownloads: () -> Unit,
     onNavigateFavorites: () -> Unit,
     onNavigateHistory: () -> Unit,
+    onNavigateInstalledApps: () -> Unit,
     onNavigateUpdates: () -> Unit,
     onNavigateFeedback: () -> Unit,
     onNavigateOpenSource: () -> Unit,
@@ -263,6 +266,11 @@ fun ProfileTab(
                         onClick = onNavigateHistory,
                     )
                     if (appManagementSupported) {
+                        ArrowPreference(
+                            title = stringResource(Res.string.installed_apps),
+                            summary = stringResource(Res.string.installed_apps_summary),
+                            onClick = onNavigateInstalledApps,
+                        )
                         ArrowPreference(
                             title = stringResource(Res.string.nav_updates),
                             summary = if (updatesCount > 0) {

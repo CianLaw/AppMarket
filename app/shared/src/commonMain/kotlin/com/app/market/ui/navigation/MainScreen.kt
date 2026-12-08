@@ -237,6 +237,7 @@ fun MainPage(
                     onNavigateDownloads = { navigator.push(Route.DownloadingApps) },
                     onNavigateFavorites = { navigator.push(Route.Favorites) },
                     onNavigateHistory = { navigator.push(Route.BrowsingHistory) },
+                    onNavigateInstalledApps = { navigator.push(Route.InstalledApps) },
                     onNavigateUpdates = {
                         tabs.indexOf(MainTab.Updates)
                             .takeIf { it >= 0 }

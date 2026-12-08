@@ -84,6 +84,24 @@ class AndroidUiPlatform(
         return runCatching { context.startActivity(launchIntent) }.isSuccess
     }
 
+    override fun uninstallApp(packageName: String): Boolean {
+        if (packageName.isBlank()) return false
+        val intent = Intent(Intent.ACTION_DELETE, Uri.fromParts("package", packageName, null))
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        return runCatching { context.startActivity(intent) }.isSuccess
+    }
+
+    override fun shareText(text: String, subject: String): Boolean {
+        if (text.isBlank()) return false
+        val send = Intent(Intent.ACTION_SEND).apply {
+            type = "text/plain"
+            putExtra(Intent.EXTRA_TEXT, text)
+            if (subject.isNotBlank()) putExtra(Intent.EXTRA_SUBJECT, subject)
+        }
+        val chooser = Intent.createChooser(send, null).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        return runCatching { context.startActivity(chooser) }.isSuccess
+    }
+
     override fun requestInstalledAppsPermission(onResult: (Boolean) -> Unit): Boolean =
         permissions.requestInstalledApps(onResult)
 

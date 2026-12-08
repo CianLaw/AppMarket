@@ -12,4 +12,7 @@ object ThemePreferenceKeys {
     val NavRailExpanded = BooleanPreferenceKey(NS, "nav_rail_expanded")
     val EnablePredictiveBack = BooleanPreferenceKey(NS, "enable_predictive_back")
     val PageScale = StringPreferenceKey(NS, "page_scale")
+
+    /** 外观：system / light / dark，默认跟随系统。 */
+    val ColorMode = StringPreferenceKey(NS, "color_mode")
 }

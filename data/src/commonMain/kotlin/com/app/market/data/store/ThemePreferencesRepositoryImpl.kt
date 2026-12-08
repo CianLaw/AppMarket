@@ -35,6 +35,8 @@ internal class ThemePreferencesRepositoryImpl(
     override val enablePredictiveBack: StateFlow<Boolean> = _enablePredictiveBack.asStateFlow()
     private val _pageScale = MutableStateFlow(1f)
     override val pageScale: StateFlow<Float> = _pageScale.asStateFlow()
+    private val _colorMode = MutableStateFlow(COLOR_MODE_SYSTEM)
+    override val colorMode: StateFlow<String> = _colorMode.asStateFlow()
 
     init {
         val arrivals = listOf(
@@ -57,6 +59,9 @@ internal class ThemePreferencesRepositoryImpl(
             },
             observe("pageScale", preferences.observe(ThemePreferenceKeys.PageScale)) {
                 _pageScale.value = it?.toFloatOrNull()?.coerceIn(0.8f, 1.1f) ?: 1f
+            },
+            observe("colorMode", preferences.observe(ThemePreferenceKeys.ColorMode)) {
+                _colorMode.value = it?.takeIf { mode -> mode in COLOR_MODES } ?: COLOR_MODE_SYSTEM
             },
         )
         scope.launch {
@@ -102,4 +107,12 @@ internal class ThemePreferencesRepositoryImpl(
 
     override suspend fun setPageScale(value: Float) =
         preferences.put(ThemePreferenceKeys.PageScale, value.coerceIn(0.8f, 1.1f).toString())
+
+    override suspend fun setColorMode(value: String) =
+        preferences.put(ThemePreferenceKeys.ColorMode, value.takeIf { it in COLOR_MODES } ?: COLOR_MODE_SYSTEM)
 }
+
+private const val COLOR_MODE_SYSTEM = "system"
+private const val COLOR_MODE_LIGHT = "light"
+private const val COLOR_MODE_DARK = "dark"
+private val COLOR_MODES = setOf(COLOR_MODE_SYSTEM, COLOR_MODE_LIGHT, COLOR_MODE_DARK)

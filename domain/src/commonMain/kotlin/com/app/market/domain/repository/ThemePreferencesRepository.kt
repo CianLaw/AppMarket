@@ -13,6 +13,9 @@ interface ThemePreferencesRepository {
     val enablePredictiveBack: StateFlow<Boolean>
     val pageScale: StateFlow<Float>
 
+    /** 外观模式：`system` / `light` / `dark`。 */
+    val colorMode: StateFlow<String>
+
     suspend fun setEnableBlur(value: Boolean)
     suspend fun setEnableFloatingBottomBar(value: Boolean)
     suspend fun setEnableFloatingBottomBarBlur(value: Boolean)
@@ -20,4 +23,5 @@ interface ThemePreferencesRepository {
     suspend fun setNavRailExpanded(value: Boolean)
     suspend fun setEnablePredictiveBack(value: Boolean)
     suspend fun setPageScale(value: Float)
+    suspend fun setColorMode(value: String)
 }

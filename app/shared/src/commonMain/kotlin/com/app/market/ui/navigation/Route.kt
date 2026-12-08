@@ -74,4 +74,8 @@ sealed interface Route : NavKey {
 
     @Serializable
     data object GithubLogin : Route
+
+    /** 已装应用清单（本地包管理）。 */
+    @Serializable
+    data object InstalledApps : Route
 }

@@ -29,6 +29,7 @@ import com.app.market.ui.screen.DeviceProfileScreen
 import com.app.market.ui.screen.DownloadingAppsScreen
 import com.app.market.ui.screen.HistoricalVersionsScreen
 import com.app.market.ui.screen.IgnoredAppsScreen
+import com.app.market.ui.screen.InstalledAppsScreen
 import com.app.market.ui.screen.InstallerSettingsScreen
 import com.app.market.ui.screen.ManualUpdateScreen
 import com.app.market.ui.screen.SavedPackagesScreen
@@ -40,6 +41,7 @@ import com.app.market.viewmodel.DeviceProfileViewModel
 import com.app.market.viewmodel.DownloadingAppsViewModel
 import com.app.market.viewmodel.HistoricalVersionsViewModel
 import com.app.market.viewmodel.IgnoredAppsViewModel
+import com.app.market.viewmodel.InstalledAppsViewModel
 import com.app.market.viewmodel.InstallerSettingsViewModel
 import com.app.market.viewmodel.ManualUpdateViewModel
 import com.app.market.viewmodel.SavedPackagesViewModel
@@ -203,6 +205,27 @@ fun AppNavigation(
                         navigator.push(ignoredDetailRoute(it, activeSource))
                     },
                     onBack = { navigator.pop() },
+                )
+            }
+            entry<Route.InstalledApps>(swipeDismiss = swipeBackDirection) {
+                val vm = koinViewModel<InstalledAppsViewModel>()
+                val platform = koinInject<com.app.market.platform.UiPlatform>()
+                InstalledAppsScreen(
+                    viewModel = vm,
+                    onBack = { navigator.pop() },
+                    onOpenDetail = { row ->
+                        val activeSource = updatesViewModel.updateSource.value
+                        navigator.push(
+                            Route.AppDetail(
+                                appId = 0L,
+                                packageName = row.packageName,
+                                displayName = row.label,
+                                source = activeSource,
+                            ),
+                        )
+                    },
+                    onOpenApp = { vm.open(it) },
+                    onUninstall = { platform.uninstallApp(it) },
                 )
             }
             entry<Route.ManualUpdate>(swipeDismiss = swipeBackDirection) {

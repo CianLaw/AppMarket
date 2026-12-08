@@ -34,6 +34,8 @@
     <string name="reinstall">重新下载</string>
     <string name="cancel_download">取消下载</string>
     <string name="more_options">更多选项</string>
+    <string name="share_app">分享</string>
+    <string name="share_failed">没有可用的分享应用</string>
     <string name="open_in_other_app_store">使用其他应用商店打开</string>
     <string name="no_other_app_store">未找到其他应用商店</string>
     <string name="save_image">保存图片</string>
@@ -77,6 +79,11 @@
     <string name="general">通用</string>
     <string name="theme">主题</string>
     <string name="theme_summary">外观与导航行为</string>
+    <string name="theme_color_mode">外观</string>
+    <string name="theme_color_mode_summary">跟随系统，或强制浅色 / 深色</string>
+    <string name="theme_color_mode_system">跟随系统</string>
+    <string name="theme_color_mode_light">浅色</string>
+    <string name="theme_color_mode_dark">深色</string>
     <string name="theme_enable_blur">模糊</string>
     <string name="theme_enable_blur_summary">在支持的设备上使用模糊表面</string>
     <string name="theme_floating_bottom_bar">悬浮底栏</string>
@@ -221,6 +228,14 @@
     <string name="package_name">包名</string>
 
     <!-- Ignored apps -->
+    <string name="installed_apps">已装应用</string>
+    <string name="installed_apps_summary">本机已安装的应用</string>
+    <string name="installed_apps_search_hint">搜索应用名或包名</string>
+    <string name="installed_apps_show_system">显示系统应用</string>
+    <string name="installed_apps_empty">没有匹配的应用</string>
+    <string name="installed_apps_error">读取已装应用失败，请检查应用列表权限</string>
+    <string name="installed_apps_open">打开</string>
+    <string name="installed_apps_uninstall">卸载</string>
     <string name="ignored_apps">忽略的更新</string>
     <string name="ignored_apps_summary">查看并恢复已忽略的应用更新</string>
     <string name="ignored_permanent">永久忽略更新</string>

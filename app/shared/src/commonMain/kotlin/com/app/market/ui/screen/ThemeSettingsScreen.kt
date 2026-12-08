@@ -25,6 +25,11 @@ import com.app.market.platform.isBlurSettingSupported
 import com.app.market.platform.isPredictiveBackSupported
 import com.app.market.resources.Res
 import com.app.market.resources.theme
+import com.app.market.resources.theme_color_mode
+import com.app.market.resources.theme_color_mode_dark
+import com.app.market.resources.theme_color_mode_light
+import com.app.market.resources.theme_color_mode_summary
+import com.app.market.resources.theme_color_mode_system
 import com.app.market.resources.theme_enable_blur
 import com.app.market.resources.theme_enable_blur_summary
 import com.app.market.resources.theme_enable_glass
@@ -49,6 +54,7 @@ import top.yukonga.miuix.kmp.basic.SliderDefaults
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.preference.ArrowPreference
 import top.yukonga.miuix.kmp.preference.SwitchPreference
+import top.yukonga.miuix.kmp.preference.WindowDropdownPreference
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import top.yukonga.miuix.kmp.utils.overScrollVertical
 import top.yukonga.miuix.kmp.utils.scrollEndHaptic
@@ -69,6 +75,7 @@ fun ThemeSettingsScreen(
         onEnableNavigationBadge = viewModel::setEnableNavigationBadge,
         onEnablePredictiveBack = viewModel::setEnablePredictiveBack,
         onPageScale = viewModel::setPageScale,
+        onColorMode = viewModel::setColorMode,
         blurSupported = isBlurSettingSupported(),
         predictiveBackSupported = isPredictiveBackSupported(),
         modifier = modifier,
@@ -85,6 +92,7 @@ private fun ThemeSettingsContent(
     onEnableNavigationBadge: (Boolean) -> Unit,
     onEnablePredictiveBack: (Boolean) -> Unit,
     onPageScale: (Float) -> Unit,
+    onColorMode: (String) -> Unit,
     blurSupported: Boolean,
     predictiveBackSupported: Boolean,
     modifier: Modifier = Modifier,
@@ -112,10 +120,31 @@ private fun ThemeSettingsContent(
                 bottom = innerPadding.calculateBottomPadding() + PageVerticalPadding,
             ),
         ) {
+            item(key = "color-mode") {
+                val modes = listOf("system", "light", "dark")
+                val labels = listOf(
+                    stringResource(Res.string.theme_color_mode_system),
+                    stringResource(Res.string.theme_color_mode_light),
+                    stringResource(Res.string.theme_color_mode_dark),
+                )
+                CardSegmentContainer(
+                    isFirst = true,
+                    isLast = !blurSupported,
+                    horizontalPadding = 0.dp,
+                ) {
+                    WindowDropdownPreference(
+                        title = stringResource(Res.string.theme_color_mode),
+                        summary = stringResource(Res.string.theme_color_mode_summary),
+                        items = labels,
+                        selectedIndex = modes.indexOf(state.colorMode).coerceAtLeast(0),
+                        onSelectedIndexChange = { onColorMode(modes[it]) },
+                    )
+                }
+            }
             if (blurSupported) {
                 item(key = "blur") {
                     CardSegmentContainer(
-                        isFirst = true,
+                        isFirst = false,
                         isLast = false,
                         horizontalPadding = 0.dp,
                     ) {
@@ -130,7 +159,7 @@ private fun ThemeSettingsContent(
             }
             item(key = "floating-bottom-bar") {
                 CardSegmentContainer(
-                    isFirst = !blurSupported,
+                    isFirst = false,
                     isLast = false,
                     horizontalPadding = 0.dp,
                 ) {

@@ -79,6 +79,7 @@ fun App(
     val enableNavigationBadge by themePrefs.enableNavigationBadge.collectAsStateWithLifecycle()
     val enablePredictiveBack by themePrefs.enablePredictiveBack.collectAsStateWithLifecycle()
     val pageScale by themePrefs.pageScale.collectAsStateWithLifecycle()
+    val colorMode by themePrefs.colorMode.collectAsStateWithLifecycle()
     val stripAppNameSubtitle by updatePrefs.stripAppNameSubtitle.collectAsStateWithLifecycle()
     val pendingUserAction by downloads.pendingUserAction.collectAsStateWithLifecycle(
         minActiveState = Lifecycle.State.RESUMED,
@@ -99,7 +100,12 @@ fun App(
         }
     }
     LaunchedEffect(Unit) { runCatching { profileStore.syncFromServerIfDue() } }
-    val controller = remember { ThemeController(ColorSchemeMode.System) }
+    val schemeMode = when (colorMode) {
+        "light" -> ColorSchemeMode.Light
+        "dark" -> ColorSchemeMode.Dark
+        else -> ColorSchemeMode.System
+    }
+    val controller = remember(schemeMode) { ThemeController(schemeMode) }
     ApplyPredictiveBackPreference(enablePredictiveBack)
     MiuixTheme(controller = controller) {
         val systemDensity = LocalDensity.current
