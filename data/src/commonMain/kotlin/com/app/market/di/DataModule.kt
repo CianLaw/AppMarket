@@ -3,6 +3,7 @@ package com.app.market.di
 import com.app.market.data.download.RecordingDownloadRepositoryImpl
 import com.app.market.data.platform.debugLog
 import com.app.market.data.remote.github.GithubAccountRepositoryImpl
+import com.app.market.data.remote.github.OpenSourceRepositoryImpl
 import com.app.market.data.remote.github.SelfUpdateRepositoryImpl
 import com.app.market.data.remote.honor.HonorApi
 import com.app.market.data.remote.honor.HonorProtocol
@@ -45,6 +46,7 @@ import com.app.market.domain.repository.HonorRepository
 import com.app.market.domain.repository.HuaweiRepository
 import com.app.market.domain.repository.MarketRepository
 import com.app.market.domain.repository.MarketSourceRepository
+import com.app.market.domain.repository.OpenSourceRepository
 import com.app.market.domain.repository.OppoRepository
 import com.app.market.domain.repository.LibraryRepository
 import com.app.market.domain.repository.ProfileRepository
@@ -85,6 +87,7 @@ private val commonDataModule = module {
     singleOf(::LibraryRepositoryImpl) { bind<LibraryRepository>() }
     singleOf(::GithubAccountRepositoryImpl) { bind<GithubAccountRepository>() }
     singleOf(::SelfUpdateRepositoryImpl) { bind<SelfUpdateRepository>() }
+    singleOf(::OpenSourceRepositoryImpl) { bind<OpenSourceRepository>() }
 
     singleOf(::AnonymousAccountRepositoryImpl) { bind<AccountRepository>() }
     singleOf(::UpdateInfoCache)

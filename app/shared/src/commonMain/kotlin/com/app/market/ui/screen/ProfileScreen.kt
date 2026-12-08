@@ -107,6 +107,7 @@ fun ProfileTab(
     onNavigateHistory: () -> Unit,
     onNavigateUpdates: () -> Unit,
     onNavigateFeedback: () -> Unit,
+    onNavigateOpenSource: () -> Unit,
     onNavigateAbout: () -> Unit,
 ) {
     val library = koinInject<LibraryRepository>()
@@ -205,6 +206,17 @@ fun ProfileTab(
                             onClick = onNavigateUpdates,
                         )
                     }
+                }
+            }
+
+            item(key = "opensource_title") { SectionTitle(text = "发现") }
+            item(key = "opensource") {
+                Card(modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp)) {
+                    ArrowPreference(
+                        title = "开源专区",
+                        summary = "GitHub 上的开源安卓应用，能下 APK 的直接装",
+                        onClick = onNavigateOpenSource,
+                    )
                 }
             }
 

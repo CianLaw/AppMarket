@@ -62,6 +62,13 @@ sealed interface Route : NavKey {
     @Serializable
     data object Favorites : Route
 
+    /** GitHub 开源专区（独立于商店来源体系）。 */
+    @Serializable
+    data object OpenSource : Route
+
+    @Serializable
+    data class OpenSourceDetail(val repo: String) : Route
+
     @Serializable
     data object BrowsingHistory : Route
 

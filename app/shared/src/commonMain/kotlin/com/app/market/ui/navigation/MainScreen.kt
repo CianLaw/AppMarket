@@ -243,6 +243,7 @@ fun MainPage(
                             ?.let(mainPagerState::animateToPage)
                     },
                     onNavigateFeedback = { uriHandler.openUri(FEEDBACK_ISSUES_URL) },
+                    onNavigateOpenSource = { navigator.push(Route.OpenSource) },
                     onNavigateAbout = { navigator.push(Route.About) },
                 )
             }

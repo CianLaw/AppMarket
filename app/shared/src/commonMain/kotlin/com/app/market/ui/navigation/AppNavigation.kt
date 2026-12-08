@@ -20,6 +20,8 @@ import com.app.market.ui.screen.AboutScreen
 import com.app.market.ui.screen.AppDetailScreen
 import com.app.market.ui.screen.BrowsingHistoryScreen
 import com.app.market.ui.screen.FavoritesScreen
+import com.app.market.ui.screen.OpenSourceDetailScreen
+import com.app.market.ui.screen.OpenSourceScreen
 import com.app.market.ui.screen.GithubLoginScreen
 import com.app.market.ui.screen.SettingsTab
 import com.app.market.ui.screen.toDetailRoute
@@ -290,6 +292,18 @@ fun AppNavigation(
                     onNavigateDownloadingApps = { navigator.push(Route.DownloadingApps) },
                     onNavigateAbout = { navigator.push(Route.About) },
                     onNavigateTheme = { navigator.push(Route.ThemeSettings) },
+                    onBack = { navigator.pop() },
+                )
+            }
+            entry<Route.OpenSource>(swipeDismiss = swipeBackDirection) {
+                OpenSourceScreen(
+                    onBack = { navigator.pop() },
+                    onOpenDetail = { navigator.push(Route.OpenSourceDetail(it)) },
+                )
+            }
+            entry<Route.OpenSourceDetail>(swipeDismiss = swipeBackDirection) { key ->
+                OpenSourceDetailScreen(
+                    repo = key.repo,
                     onBack = { navigator.pop() },
                 )
             }
