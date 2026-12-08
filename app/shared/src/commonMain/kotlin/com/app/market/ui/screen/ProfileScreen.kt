@@ -305,6 +305,8 @@ fun ProfileTab(
                             val available = updateAvailable
                             when {
                                 selfUpdateStarted -> onNavigateDownloads()
+                                // 没填更新源就直接把输入框递到眼前，别只丢一句「未配置」
+                                updateSource.isBlank() -> showSourceDialog = true
                                 available != null && available.info.apkUrl.isNotBlank() -> {
                                     downloads.start(
                                         DownloadMeta(
@@ -362,9 +364,16 @@ fun ProfileTab(
             showSourceDialog = false
             scope.launch {
                 selfUpdate.setUpdateSource(value)
-                updateSource = selfUpdate.updateSource()
+                val saved = selfUpdate.updateSource()
+                updateSource = saved
                 checkResult = null
                 selfUpdateStarted = false
+                // 填完顺手查一次，省得再点一下
+                if (saved.isNotBlank()) {
+                    checking = true
+                    checkResult = selfUpdate.checkLatest(currentVersion)
+                    checking = false
+                }
             }
         },
     )
