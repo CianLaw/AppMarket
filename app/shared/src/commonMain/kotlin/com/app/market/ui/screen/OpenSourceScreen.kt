@@ -3,7 +3,6 @@ package com.app.market.ui.screen
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -27,14 +26,33 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.app.market.domain.model.error.AppFailure
+import com.app.market.domain.model.error.AppFailureCode
 import com.app.market.domain.model.opensource.OpenSourceApp
 import com.app.market.domain.repository.OpenSourceRepository
+import com.app.market.resources.Res
+import com.app.market.resources.opensource_all
+import com.app.market.resources.opensource_cat_dev
+import com.app.market.resources.opensource_cat_maps
+import com.app.market.resources.opensource_cat_media
+import com.app.market.resources.opensource_cat_reading
+import com.app.market.resources.opensource_cat_social
+import com.app.market.resources.opensource_cat_system
+import com.app.market.resources.opensource_cat_tools
+import com.app.market.resources.opensource_empty_result
+import com.app.market.resources.opensource_featured_note
+import com.app.market.resources.opensource_result_count
+import com.app.market.resources.opensource_search_hint
+import com.app.market.resources.opensource_searching
+import com.app.market.resources.opensource_title
+import com.app.market.resources.search_button
 import com.app.market.ui.component.AppAsyncImage
 import com.app.market.ui.component.AppButton
 import com.app.market.ui.component.CircleBackButton
+import com.app.market.ui.util.appFailureText
+import com.app.market.ui.util.openSourceSummary
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.koinInject
@@ -43,7 +61,6 @@ import top.yukonga.miuix.kmp.basic.Card
 import top.yukonga.miuix.kmp.basic.InputField
 import top.yukonga.miuix.kmp.basic.MiuixScrollBehavior
 import top.yukonga.miuix.kmp.basic.Scaffold
-import top.yukonga.miuix.kmp.basic.SmallTitle
 import top.yukonga.miuix.kmp.basic.SmallTopAppBar
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.theme.MiuixTheme
@@ -61,41 +78,52 @@ fun OpenSourceScreen(
     val scope = rememberCoroutineScope()
     val scrollBehavior = MiuixScrollBehavior()
     val featured = remember { repository.featured() }
-    val categories = remember { repository.categories() }
+    val categories = remember { listOf(ALL_CATEGORY) + repository.categories() }
 
     var keyword by remember { mutableStateOf("") }
-    var category by remember { mutableStateOf(categories.first()) }
+    var category by remember { mutableStateOf(ALL_CATEGORY) }
     var results by remember { mutableStateOf<List<OpenSourceApp>>(emptyList()) }
     var searching by remember { mutableStateOf(false) }
-    var message by remember { mutableStateOf("") }
+    var failureCode by remember { mutableStateOf<AppFailureCode?>(null) }
+    var emptyResult by remember { mutableStateOf(false) }
+
+    val failureText = appFailureText(failureCode)
 
     fun runSearch(text: String) {
         val query = text.trim()
         if (query.isBlank()) {
             results = emptyList()
-            message = ""
+            failureCode = null
+            emptyResult = false
             return
         }
         searching = true
-        message = ""
+        failureCode = null
+        emptyResult = false
         scope.launch {
             repository.search(query)
                 .onSuccess { list ->
                     results = list
-                    if (list.isEmpty()) message = "没有搜到项目"
+                    emptyResult = list.isEmpty()
                 }
-                .onFailure { message = it.message ?: "搜索失败" }
+                .onFailure { error ->
+                    failureCode = (error as? AppFailure)?.code ?: AppFailureCode.UNKNOWN
+                }
             searching = false
         }
     }
 
     val listSource = if (keyword.isBlank()) featured else results
-    val visible = if (category == categories.first()) listSource else listSource.filter { it.category == category }
+    val visible = if (category == ALL_CATEGORY) {
+        listSource
+    } else {
+        listSource.filter { it.category == category }
+    }
 
     Scaffold(
         topBar = {
             SmallTopAppBar(
-                title = "开源专区",
+                title = stringResource(Res.string.opensource_title),
                 scrollBehavior = scrollBehavior,
                 navigationIcon = { CircleBackButton(onClick = onBack) },
             )
@@ -122,12 +150,12 @@ fun OpenSourceScreen(
                         onSearch = { runSearch(keyword) },
                         expanded = false,
                         onExpandedChange = {},
-                        label = "搜 GitHub 仓库，例如 newpipe",
+                        label = stringResource(Res.string.opensource_search_hint),
                         modifier = Modifier.weight(1f),
                     )
                     Spacer(Modifier.width(8.dp))
                     AppButton(
-                        text = "搜索",
+                        text = stringResource(Res.string.search_button),
                         onClick = { runSearch(keyword) },
                         colors = ButtonDefaults.buttonColorsPrimary(),
                     )
@@ -141,7 +169,7 @@ fun OpenSourceScreen(
                     items(categories) { item ->
                         val selected = item == category
                         Text(
-                            text = item,
+                            text = categoryLabel(item),
                             color = if (selected) MiuixTheme.colorScheme.onPrimary else MiuixTheme.colorScheme.onSurface,
                             style = MiuixTheme.textStyles.body2,
                             modifier = Modifier
@@ -158,14 +186,15 @@ fun OpenSourceScreen(
             }
             item(key = "hint") {
                 Column(modifier = Modifier.padding(horizontal = 20.dp)) {
+                    val hint = when {
+                        searching -> stringResource(Res.string.opensource_searching)
+                        failureCode != null -> failureText
+                        emptyResult -> stringResource(Res.string.opensource_empty_result)
+                        keyword.isBlank() -> stringResource(Res.string.opensource_featured_note, featured.size)
+                        else -> stringResource(Res.string.opensource_result_count, results.size)
+                    }
                     Text(
-                        text = if (searching) "正在搜索…" else message.ifBlank {
-                            if (keyword.isBlank()) {
-                                "精选 ${featured.size} 个在 GitHub 上直接发 APK 的开源应用；搜不到的应用，多半是只发源码没打包。"
-                            } else {
-                                "搜索结果 ${results.size} 个，点进去能看到最新版本与下载"
-                            }
-                        },
+                        text = hint,
                         color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
                         style = MiuixTheme.textStyles.body2,
                     )
@@ -176,6 +205,19 @@ fun OpenSourceScreen(
             }
         }
     }
+}
+
+@Composable
+private fun categoryLabel(key: String): String = when (key) {
+    ALL_CATEGORY -> stringResource(Res.string.opensource_all)
+    "tools" -> stringResource(Res.string.opensource_cat_tools)
+    "media" -> stringResource(Res.string.opensource_cat_media)
+    "reading" -> stringResource(Res.string.opensource_cat_reading)
+    "system" -> stringResource(Res.string.opensource_cat_system)
+    "social" -> stringResource(Res.string.opensource_cat_social)
+    "maps" -> stringResource(Res.string.opensource_cat_maps)
+    "dev" -> stringResource(Res.string.opensource_cat_dev)
+    else -> key
 }
 
 @Composable
@@ -206,7 +248,7 @@ private fun OpenSourceRow(app: OpenSourceApp, onClick: () -> Unit) {
                 )
                 Spacer(Modifier.height(2.dp))
                 Text(
-                    text = app.summary,
+                    text = openSourceSummary(app),
                     color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
                     style = MiuixTheme.textStyles.body2,
                     maxLines = 2,
@@ -227,6 +269,8 @@ private fun OpenSourceRow(app: OpenSourceApp, onClick: () -> Unit) {
         }
     }
 }
+
+internal const val ALL_CATEGORY = "all"
 
 internal fun formatStars(stars: Long): String = when {
     stars >= 10_000 -> "${(stars / 1000)}k"

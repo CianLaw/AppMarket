@@ -11,11 +11,18 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.app.market.resources.Res
+import com.app.market.resources.brief_what
+import com.app.market.resources.brief_who
+import com.app.market.resources.brief_watch
 import com.app.market.ui.util.SmartBrief
+import com.app.market.ui.util.isChineseUi
 import top.yukonga.miuix.kmp.basic.Card
 import top.yukonga.miuix.kmp.basic.Text
+import org.jetbrains.compose.resources.stringResource
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 /**
@@ -34,20 +41,24 @@ fun SmartBriefCard(
         cornerRadius = 16.dp,
         insideMargin = PaddingValues(16.dp),
     ) {
+        val labelWidth = if (isChineseUi()) 48.dp else 88.dp
         Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
             BriefLine(
-                label = "是什么",
+                label = stringResource(Res.string.brief_what),
                 text = brief.headline,
                 emphasis = true,
+                labelWidth = labelWidth,
             )
             BriefLine(
-                label = "适合谁",
+                label = stringResource(Res.string.brief_who),
                 text = brief.audience,
+                labelWidth = labelWidth,
             )
             BriefLine(
-                label = "注意",
+                label = stringResource(Res.string.brief_watch),
                 text = brief.caution,
                 color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                labelWidth = labelWidth,
             )
         }
     }
@@ -59,13 +70,14 @@ private fun BriefLine(
     text: String,
     emphasis: Boolean = false,
     color: Color = MiuixTheme.colorScheme.onSurface,
+    labelWidth: Dp = 48.dp,
 ) {
     Row(modifier = Modifier.fillMaxWidth()) {
         Text(
             text = label,
             color = MiuixTheme.colorScheme.primary,
             style = MiuixTheme.textStyles.body2.copy(lineHeight = 18.sp),
-            modifier = Modifier.width(48.dp),
+            modifier = Modifier.width(labelWidth),
         )
         Spacer(Modifier.width(8.dp))
         Text(

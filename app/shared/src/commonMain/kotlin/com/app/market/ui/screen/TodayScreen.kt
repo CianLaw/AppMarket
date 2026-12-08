@@ -73,7 +73,7 @@ import com.app.market.ui.component.PageVerticalPadding
 import com.app.market.ui.theme.LocalEnableFloatingBottomBar
 import com.app.market.ui.util.appDisplayName
 import com.app.market.ui.util.todayAwardLabel
-import com.app.market.ui.util.todayAppSummary
+import com.app.market.ui.util.todayAppSummaryText
 import com.app.market.viewmodel.TodayViewModel
 import com.app.market.viewmodel.UpdatesViewModel
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -635,7 +635,7 @@ private fun AppFeatureContent(
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
-            FeatureSummary(app.todayAppSummary())
+            FeatureSummary(app.todayAppSummaryText())
         }
     }
 }

@@ -18,6 +18,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
+import com.app.market.ui.util.localeIsChinese
 import kotlinx.coroutines.launch
 
 class DeviceProfileViewModel(
@@ -176,8 +177,9 @@ class DeviceProfileViewModel(
     fun defaultTemplateName(): String {
         val used = _templates.value.mapTo(mutableSetOf()) { it.name }
         var index = 1
-        while ("模板$index" in used) index++
-        return "模板$index"
+        val label = if (localeIsChinese()) "模板" else "Profile "
+        while ("$label$index" in used) index++
+        return "$label$index"
     }
 
     fun saveTemplate(name: String, appSource: AppSource) = mutate {

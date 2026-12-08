@@ -1,5 +1,7 @@
 package com.app.market.data.remote.github
 
+import com.app.market.domain.model.error.AppFailure
+import com.app.market.domain.model.error.AppFailureCode
 import com.app.market.domain.model.opensource.OpenSourceApp
 import com.app.market.domain.model.opensource.OpenSourceSeed
 import com.app.market.domain.repository.OpenSourceRepository
@@ -29,6 +31,9 @@ import kotlinx.serialization.json.longOrNull
  *   1. 内置一批确认在 Release 里挂了 APK 的仓库（离线可看）；
  *   2. 关键词搜仓库，进详情时再解析 releases/latest 找 apk 资产。
  *
+ * 文案一律不在这里写死：分类只给 key（tools/media/…），简介中英各一份，
+ * 出错只给 [AppFailureCode]，由界面查自己的字符串资源。
+ *
  * 未登录的 GitHub API 每小时只有 60 次请求，搜索 10 次/分钟，
  * 因此结果做了 10 分钟缓存，失败时把原因原样抛给界面。
  */
@@ -46,6 +51,7 @@ internal class OpenSourceRepositoryImpl(
             repo = seed.repo,
             name = seed.name,
             summary = seed.summary,
+            summaryEn = seed.summaryEn,
             category = seed.category,
             iconUrl = seed.iconUrlOverride.ifBlank { ownerAvatar(seed.repo) },
             packageName = seed.packageName,
@@ -67,8 +73,8 @@ internal class OpenSourceRepositoryImpl(
                 when (response.status) {
                     HttpStatusCode.OK -> parseSearch(response.bodyAsText())
                     HttpStatusCode.Forbidden, HttpStatusCode.TooManyRequests ->
-                        error("GitHub 接口限流了（未登录每小时 60 次），过一会儿再搜")
-                    else -> error("搜索失败（HTTP ${response.status.value}）")
+                        throw AppFailure(AppFailureCode.RATE_LIMIT)
+                    else -> throw AppFailure(AppFailureCode.UNKNOWN)
                 }
             }
         }
@@ -86,7 +92,7 @@ internal class OpenSourceRepositoryImpl(
                     val fallback = seed ?: throw cause
                     return@withContext Result.success(
                         featured().first { it.repo == fallback.repo }
-                            .copy(releaseError = cause.message ?: "读取 Release 失败")
+                            .copy(releaseError = (cause as? AppFailure)?.code ?: AppFailureCode.UNKNOWN)
                     )
                 }
             val withStars = if (mirrored.isSuccess && resolved.stars <= 0) {
@@ -101,27 +107,24 @@ internal class OpenSourceRepositoryImpl(
     /** ungh.cc 是对 GitHub 公开数据的只读镜像，无需鉴权，也不会按 IP 限流。 */
     private suspend fun fetchUnghRelease(repo: String, seed: OpenSourceSeed?): OpenSourceApp {
         val response = http.get("$UNGH_BASE/repos/$repo/releases/latest")
-        if (response.status != HttpStatusCode.OK) {
-            error("镜像接口没有返回 Release（HTTP ${response.status.value}）")
-        }
+        if (response.status == HttpStatusCode.NotFound) throw AppFailure(AppFailureCode.NO_RELEASE)
+        if (response.status != HttpStatusCode.OK) throw AppFailure(AppFailureCode.UNKNOWN)
         val root = json.parseToJsonElement(response.bodyAsText()) as? JsonObject
-            ?: error("返回内容无法解析")
-        val release = root["release"] as? JsonObject ?: error("这个仓库还没有发布 Release")
+            ?: throw AppFailure(AppFailureCode.BAD_RESPONSE)
+        val release = root["release"] as? JsonObject ?: throw AppFailure(AppFailureCode.NO_RELEASE)
         val tag = release.str("tag").orEmpty()
             .removePrefix("v").removePrefix("V")
         val notes = release.str("markdown").orEmpty()
         val assets = release["assets"] as? JsonArray ?: JsonArray(emptyList())
         val apk = assets.mapNotNull { it as? JsonObject }.firstOrNull { asset ->
-            val name = asset.str("downloadUrl").orEmpty().substringAfterLast('/')
-            name.endsWith(".apk", ignoreCase = true) &&
-                !name.contains("source", ignoreCase = true) &&
-                !name.contains("debug", ignoreCase = true)
+            isApkAsset(asset.str("downloadUrl").orEmpty().substringAfterLast('/'))
         }
         return OpenSourceApp(
             repo = repo,
             name = seed?.name ?: repo.substringAfter('/'),
             summary = seed?.summary ?: notes.lineSequence().firstOrNull { it.isNotBlank() }.orEmpty(),
-            category = seed?.category ?: "工具",
+            summaryEn = seed?.summaryEn.orEmpty(),
+            category = seed?.category ?: DEFAULT_CATEGORY,
             iconUrl = ownerAvatar(repo),
             packageName = seed?.packageName.orEmpty(),
             versionName = tag,
@@ -144,28 +147,30 @@ internal class OpenSourceRepositoryImpl(
 
     private suspend fun fetchGithubRelease(repo: String, seed: OpenSourceSeed?): OpenSourceApp {
         val response = http.get("$API_BASE/repos/$repo/releases/latest") { githubHeaders() }
-        return when (response.status) {
-            HttpStatusCode.OK -> parseRelease(response.bodyAsText(), repo, seed)
-            HttpStatusCode.NotFound -> error("这个仓库还没有发布 Release")
+        when (response.status) {
+            HttpStatusCode.OK -> Unit
+            HttpStatusCode.NotFound -> throw AppFailure(AppFailureCode.NO_RELEASE)
             HttpStatusCode.Forbidden, HttpStatusCode.TooManyRequests ->
-                error("GitHub 接口限流了，过一会儿再试")
-            else -> error("读取 Release 失败（HTTP ${response.status.value}）")
+                throw AppFailure(AppFailureCode.RATE_LIMIT)
+            else -> throw AppFailure(AppFailureCode.UNKNOWN)
         }
+        return parseRelease(response.bodyAsText(), repo, seed)
     }
 
     private fun parseSearch(body: String): List<OpenSourceApp> {
-        val root = json.parseToJsonElement(body) as? JsonObject ?: error("返回内容无法解析")
+        val root = json.parseToJsonElement(body) as? JsonObject
+            ?: throw AppFailure(AppFailureCode.BAD_RESPONSE)
         val items = root["items"] as? JsonArray ?: return emptyList()
         return items.mapNotNull { element ->
             val obj = element as? JsonObject ?: return@mapNotNull null
             val fullName = obj.str("full_name") ?: return@mapNotNull null
             if (obj["archived"]?.let { (it as? JsonPrimitive)?.booleanOrNull } == true) return@mapNotNull null
-            val owner = (obj["owner"] as? JsonObject)?.str("login").orEmpty()
             val seed = SEEDS.firstOrNull { it.repo.equals(fullName, ignoreCase = true) }
             OpenSourceApp(
                 repo = fullName,
                 name = seed?.name ?: obj.str("name").orEmpty().ifBlank { fullName.substringAfter('/') },
-                summary = obj.str("description").orEmpty().ifBlank { "GitHub 开源项目" },
+                summary = seed?.summary ?: obj.str("description").orEmpty(),
+                summaryEn = seed?.summaryEn.orEmpty(),
                 category = seed?.category ?: guessCategory(obj.str("language").orEmpty(), fullName),
                 iconUrl = ownerAvatar(fullName),
                 stars = obj["stargazers_count"]?.let { (it as? JsonPrimitive)?.longOrNull } ?: 0L,
@@ -177,40 +182,40 @@ internal class OpenSourceRepositoryImpl(
     }
 
     private fun parseRelease(body: String, repo: String, seed: OpenSourceSeed?): OpenSourceApp {
-        val obj = json.parseToJsonElement(body) as? JsonObject ?: error("返回内容无法解析")
+        val obj = json.parseToJsonElement(body) as? JsonObject
+            ?: throw AppFailure(AppFailureCode.BAD_RESPONSE)
         val tag = obj.str("tag_name").orEmpty().removePrefix("v").removePrefix("V")
         val notes = obj.str("body").orEmpty()
         val assets: JsonArray = obj["assets"] as? JsonArray ?: JsonArray(emptyList())
         val apk = assets.mapNotNull { it as? JsonObject }
-            .firstOrNull { asset ->
-                val name = asset.str("name").orEmpty()
-                name.endsWith(".apk", ignoreCase = true) &&
-                    !name.contains("source", ignoreCase = true) &&
-                    !name.contains("debug", ignoreCase = true)
-            }
-        val apkUrl = apk?.str("browser_download_url").orEmpty()
-        val apkSize = apk?.get("size")?.let { (it as? JsonPrimitive)?.longOrNull } ?: 0L
+            .firstOrNull { asset -> isApkAsset(asset.str("name").orEmpty()) }
         return OpenSourceApp(
             repo = repo,
             name = seed?.name ?: repo.substringAfter('/'),
             summary = seed?.summary ?: notes.lineSequence().firstOrNull { it.isNotBlank() }.orEmpty(),
-            category = seed?.category ?: "工具",
+            summaryEn = seed?.summaryEn.orEmpty(),
+            category = seed?.category ?: DEFAULT_CATEGORY,
             iconUrl = ownerAvatar(repo),
             packageName = seed?.packageName.orEmpty(),
             versionName = tag,
-            apkUrl = apkUrl,
-            apkSize = apkSize,
+            apkUrl = apk?.str("browser_download_url").orEmpty(),
+            apkSize = apk?.get("size")?.let { (it as? JsonPrimitive)?.longOrNull } ?: 0L,
             releaseNotes = notes,
             homepage = "https://github.com/$repo/releases",
             featured = seed != null,
         )
     }
 
+    private fun isApkAsset(name: String): Boolean =
+        name.endsWith(".apk", ignoreCase = true) &&
+            !name.contains("source", ignoreCase = true) &&
+            !name.contains("debug", ignoreCase = true)
+
     private fun guessCategory(language: String, repo: String): String = when {
-        repo.contains("player", true) || repo.contains("music", true) -> "影音"
-        repo.contains("reader", true) || repo.contains("book", true) -> "阅读"
-        language.equals("Shell", true) || language.equals("C", true) -> "系统"
-        else -> "工具"
+        repo.contains("player", true) || repo.contains("music", true) -> "media"
+        repo.contains("reader", true) || repo.contains("book", true) -> "reading"
+        language.equals("Shell", true) || language.equals("C", true) -> "system"
+        else -> "tools"
     }
 
     private fun ownerAvatar(repo: String): String {
@@ -229,38 +234,149 @@ internal class OpenSourceRepositoryImpl(
     private companion object {
         const val API_BASE = "https://api.github.com"
         const val UNGH_BASE = "https://ungh.cc"
+        const val DEFAULT_CATEGORY = "tools"
         val CACHE_TTL = kotlin.time.Duration.parse("10m")
-        val CATEGORIES = listOf("全部", "工具", "影音", "阅读", "系统", "社交", "地图", "开发")
+
+        /** 分类键，界面负责翻译成中文/英文。 */
+        val CATEGORIES = listOf("tools", "media", "reading", "system", "social", "maps", "dev")
 
         val SEEDS = listOf(
-            OpenSourceSeed("TeamNewPipe/NewPipe", "NewPipe", "第三方 YouTube 前端，可后台播放、只下音频", "影音", "org.schabi.newpipe"),
-            OpenSourceSeed("AntennaPod/AntennaPod", "AntennaPod", "播客订阅、下载与变速播放", "影音", "de.danoeh.antennapod"),
-            OpenSourceSeed("videolan/vlc-android", "VLC", "全格式视频播放器，支持网络串流", "影音", "org.videolan.vlc"),
-            OpenSourceSeed("mpv-android/mpv-android", "mpv", "轻量硬解播放器，支持高级渲染", "影音", "is.xyz.mpv"),
-            OpenSourceSeed("libre-tube/LibreTube", "LibreTube", "开源 YouTube 客户端，免账号订阅", "影音", "com.github.libretube"),
-            OpenSourceSeed("termux/termux-app", "Termux", "手机里的 Linux 终端，可装各种命令行工具", "工具", "com.termux"),
-            OpenSourceSeed("ImranR98/Obtainium", "Obtainium", "直接盯 GitHub 仓库，有新版本自动装", "工具", "dev.imranr.obtainium"),
-            OpenSourceSeed("zhanghai/MaterialFiles", "Material Files", "Material 风格文件管理器，支持 root / FTP", "工具", "me.zhanghai.android.files"),
-            OpenSourceSeed("localsend/localsend", "LocalSend", "局域网跨设备传文件，不经过服务器", "工具", "org.localsend.localsend_app"),
-            OpenSourceSeed("KDE/kdeconnect-android", "KDE Connect", "手机和电脑互传文件、同步通知", "工具", "org.kde.kdeconnect_tp"),
-            OpenSourceSeed("beemdevelopment/Aegis", "Aegis", "离线两步验证令牌，支持加密备份", "工具", "com.beemdevelopment.aegis"),
-            OpenSourceSeed("Kunzisoft/KeePassDX", "KeePassDX", "KeePass 密码库，完全离线", "工具", "com.kunzisoft.keepass.libre"),
-            OpenSourceSeed("mihonapp/mihon", "Mihon", "漫画阅读器，支持本地与在线图源", "阅读", "app.mihon"),
-            OpenSourceSeed("ReadYou/ReadYou", "Read You", "Material You 风格的 RSS 阅读器", "阅读", "me.ash.reader"),
-            OpenSourceSeed("ankidroid/Anki-Android", "AnkiDroid", "记忆卡片，配合 Anki 桌面端同步", "阅读", "com.ichi2.anki"),
-            OpenSourceSeed("laurent22/joplin", "Joplin", "端到端加密笔记，跨端同步", "阅读", "net.cozic.joplin"),
-            OpenSourceSeed("f-droid/fdroidclient", "F-Droid", "开源应用商店官方客户端", "系统", "org.fdroid.fdroid"),
-            OpenSourceSeed("Droid-ify/client", "Droid-ify", "更快的 F-Droid 客户端，界面更现代", "系统", "com.looker.droidify"),
-            OpenSourceSeed("AuroraOSS/AuroraStore", "Aurora Store", "匿名下载 Google Play 应用", "系统", "com.aurora.store"),
-            OpenSourceSeed("LawnchairLauncher/lawnchair", "Lawnchair", "类 Pixel 桌面，支持图标包与手势", "系统", "app.lawnchair"),
-            OpenSourceSeed("RikkaApps/Shizuku", "Shizuku", "让普通应用借用 shell 权限，免 root", "系统", "moe.shizuku.privileged.api"),
-            OpenSourceSeed("topjohnwu/Magisk", "Magisk", "root 与模块管理（需自行解锁 Bootloader）", "系统", "com.topjohnwu.magisk"),
-            OpenSourceSeed("tailscale/tailscale-android", "Tailscale", "基于 WireGuard 的组网 VPN", "系统", "com.tailscale.ipn"),
-            OpenSourceSeed("signalapp/Signal-Android", "Signal", "端到端加密聊天与通话", "社交", "org.thoughtcrime.securesms"),
-            OpenSourceSeed("thunderbird/thunderbird-android", "Thunderbird", "开源邮件客户端，支持多账号", "社交", "net.thunderbird.android"),
-            OpenSourceSeed("organicmaps/organicmaps", "Organic Maps", "离线地图与徒步导航，无广告", "地图", "app.organicmaps"),
-            OpenSourceSeed("osmandapp/OsmAnd", "OsmAnd", "离线地图、导航与轨迹记录", "地图", "net.osmand.plus"),
-            OpenSourceSeed("bitwarden/android", "Bitwarden", "开源密码管理器，可自建服务端", "开发", "com.x8bit.bitwarden"),
+            OpenSourceSeed(
+                "TeamNewPipe/NewPipe", "NewPipe",
+                "第三方 YouTube 前端，可后台播放、只下音频",
+                "Third-party YouTube client with background playback and audio-only download",
+                "media", "org.schabi.newpipe",
+            ),
+            OpenSourceSeed(
+                "AntennaPod/AntennaPod", "AntennaPod",
+                "播客订阅、下载与变速播放",
+                "Podcast subscriptions with downloads and variable speed",
+                "media", "de.danoeh.antennapod",
+            ),
+            OpenSourceSeed(
+                "videolan/vlc-android", "VLC",
+                "全格式视频播放器，支持网络串流",
+                "Plays almost any format, including network streams",
+                "media", "org.videolan.vlc",
+            ),
+            OpenSourceSeed(
+                "mpv-android/mpv-android", "mpv",
+                "轻量硬解播放器，支持高级渲染",
+                "Lightweight player with hardware decoding and advanced rendering",
+                "media", "is.xyz.mpv",
+            ),
+            OpenSourceSeed(
+                "libre-tube/LibreTube", "LibreTube",
+                "开源 YouTube 客户端，免账号订阅",
+                "Open-source YouTube front-end, subscribe without an account",
+                "media", "com.github.libretube",
+            ),
+            OpenSourceSeed(
+                "termux/termux-app", "Termux",
+                "手机里的 Linux 终端，可装各种命令行工具",
+                "A Linux terminal on your phone with most CLI tools",
+                "tools", "com.termux",
+            ),
+            OpenSourceSeed(
+                "ImranR98/Obtainium", "Obtainium",
+                "直接盯 GitHub 仓库，有新版本自动装",
+                "Watches GitHub repos and installs new releases automatically",
+                "tools", "dev.imranr.obtainium",
+            ),
+            OpenSourceSeed(
+                "zhanghai/MaterialFiles", "Material Files",
+                "Material 风格文件管理器，支持 root / FTP",
+                "Material-style file manager with root and FTP support",
+                "tools", "me.zhanghai.android.files",
+            ),
+            OpenSourceSeed(
+                "localsend/localsend", "LocalSend",
+                "局域网跨设备传文件，不经过服务器",
+                "Share files across nearby devices without a server",
+                "tools", "org.localsend.localsend_app",
+            ),
+            OpenSourceSeed(
+                "KDE/kdeconnect-android", "KDE Connect",
+                "手机和电脑互传文件、同步通知",
+                "Move files and sync notifications between phone and PC",
+                "tools", "org.kde.kdeconnect_tp",
+            ),
+            OpenSourceSeed(
+                "beemdevelopment/Aegis", "Aegis",
+                "离线两步验证令牌，支持加密备份",
+                "Offline two-factor authenticator with encrypted backups",
+                "tools", "com.beemdevelopment.aegis",
+            ),
+            OpenSourceSeed(
+                "Kunzisoft/KeePassDX", "KeePassDX",
+                "KeePass 密码库，完全离线",
+                "KeePass password vault that stays completely offline",
+                "tools", "com.kunzisoft.keepass.libre",
+            ),
+            OpenSourceSeed(
+                "mihonapp/mihon", "Mihon", "漫画阅读器，支持本地与在线图源",
+                "Manga reader with local and online sources", "reading", "app.mihon",
+            ),
+            OpenSourceSeed(
+                "ReadYou/ReadYou", "Read You", "Material You 风格的 RSS 阅读器",
+                "RSS reader built with Material You", "reading", "me.ash.reader",
+            ),
+            OpenSourceSeed(
+                "ankidroid/Anki-Android", "AnkiDroid", "记忆卡片，配合 Anki 桌面端同步",
+                "Flashcards that sync with Anki on desktop", "reading", "com.ichi2.anki",
+            ),
+            OpenSourceSeed(
+                "laurent22/joplin", "Joplin", "端到端加密笔记，跨端同步",
+                "End-to-end encrypted notes with cross-device sync", "reading", "net.cozic.joplin",
+            ),
+            OpenSourceSeed(
+                "f-droid/fdroidclient", "F-Droid", "开源应用商店官方客户端",
+                "Official client for the F-Droid catalogue", "system", "org.fdroid.fdroid",
+            ),
+            OpenSourceSeed(
+                "Droid-ify/client", "Droid-ify", "更快的 F-Droid 客户端，界面更现代",
+                "A faster F-Droid client with a modern UI", "system", "com.looker.droidify",
+            ),
+            OpenSourceSeed(
+                "AuroraOSS/AuroraStore", "Aurora Store", "匿名下载 Google Play 应用",
+                "Download Play Store apps without a Google account", "system", "com.aurora.store",
+            ),
+            OpenSourceSeed(
+                "LawnchairLauncher/lawnchair", "Lawnchair", "类 Pixel 桌面，支持图标包与手势",
+                "Pixel-like launcher with icon packs and gestures", "system", "app.lawnchair",
+            ),
+            OpenSourceSeed(
+                "RikkaApps/Shizuku", "Shizuku", "让普通应用借用 shell 权限，免 root",
+                "Lets normal apps use shell permission without root", "system", "moe.shizuku.privileged.api",
+            ),
+            OpenSourceSeed(
+                "topjohnwu/Magisk", "Magisk", "root 与模块管理（需自行解锁 Bootloader）",
+                "Root and module manager (requires an unlocked bootloader)", "system", "com.topjohnwu.magisk",
+            ),
+            OpenSourceSeed(
+                "tailscale/tailscale-android", "Tailscale", "基于 WireGuard 的组网 VPN",
+                "WireGuard-based mesh VPN", "system", "com.tailscale.ipn",
+            ),
+            OpenSourceSeed(
+                "signalapp/Signal-Android", "Signal", "端到端加密聊天与通话",
+                "End-to-end encrypted messaging and calls", "social", "org.thoughtcrime.securesms",
+            ),
+            OpenSourceSeed(
+                "thunderbird/thunderbird-android", "Thunderbird", "开源邮件客户端，支持多账号",
+                "Open-source mail client with multiple accounts", "social", "net.thunderbird.android",
+            ),
+            OpenSourceSeed(
+                "organicmaps/organicmaps", "Organic Maps", "离线地图与徒步导航，无广告",
+                "Offline maps and hiking navigation without ads", "maps", "app.organicmaps",
+            ),
+            OpenSourceSeed(
+                "osmandapp/OsmAnd", "OsmAnd", "离线地图、导航与轨迹记录",
+                "Offline maps, navigation and track recording", "maps", "net.osmand.plus",
+            ),
+            OpenSourceSeed(
+                "bitwarden/android", "Bitwarden", "开源密码管理器，可自建服务端",
+                "Open-source password manager that can self-host", "dev", "com.x8bit.bitwarden",
+            ),
         )
     }
 }

@@ -2,6 +2,8 @@ package com.app.market.data.remote.github
 
 import com.app.market.data.local.PreferencesDataSource
 import com.app.market.data.local.preferences.UpdatePreferenceKeys
+import com.app.market.domain.model.error.AppFailure
+import com.app.market.domain.model.error.AppFailureCode
 import com.app.market.domain.model.update.SelfUpdateInfo
 import com.app.market.domain.model.update.SelfUpdateResult
 import com.app.market.domain.repository.SelfUpdateRepository
@@ -53,7 +55,10 @@ internal class SelfUpdateRepositoryImpl(
         withContext(Dispatchers.Default) {
             val repo = updateSource()
             if (repo.isBlank()) {
-                return@withContext SelfUpdateResult.Failed("还没设置更新源：点下面「更新源」填 用户名/仓库名")
+                return@withContext SelfUpdateResult.Failed(
+                    "update source not configured",
+                    AppFailureCode.NOT_CONFIGURED,
+                )
             }
             runCatching {
                 val release = runCatching { fetchMirror(repo) }.getOrNull() ?: fetchApi(repo)
@@ -71,7 +76,13 @@ internal class SelfUpdateRepositoryImpl(
                     SelfUpdateResult.UpToDate(currentVersion)
                 }
             }.getOrElse { error ->
-                SelfUpdateResult.Failed("检查失败：${error.message ?: "网络不可用"}")
+                val code = (error as? AppFailure)?.code
+                    ?: if (error is kotlinx.io.IOException || error is io.ktor.client.plugins.HttpRequestTimeoutException) {
+                        AppFailureCode.NETWORK
+                    } else {
+                        AppFailureCode.UNKNOWN
+                    }
+                SelfUpdateResult.Failed(error.message ?: code.name, code)
             }
         }
 
@@ -86,13 +97,13 @@ internal class SelfUpdateRepositoryImpl(
     private suspend fun fetchMirror(repo: String): ReleaseSnapshot {
         val response = http.get("$UNGH_BASE/repos/$repo/releases/latest")
         if (response.status != HttpStatusCode.OK) {
-            error("更新源没有可用的 Release（HTTP ${response.status.value}）")
+            throw AppFailure(AppFailureCode.NO_RELEASE)
         }
         val root = json.parseToJsonElement(response.bodyAsText()) as? JsonObject
-            ?: error("返回内容无法解析")
-        val release = root["release"] as? JsonObject ?: error("更新源还没有发布 Release")
+            ?: throw AppFailure(AppFailureCode.BAD_RESPONSE)
+        val release = root["release"] as? JsonObject ?: throw AppFailure(AppFailureCode.NO_RELEASE)
         val tag = release.str("tag").orEmpty().trim().removePrefix("v").removePrefix("V")
-        if (tag.isBlank()) error("发布信息缺少版本号")
+        if (tag.isBlank()) throw AppFailure(AppFailureCode.BAD_RESPONSE)
         val assets = release["assets"] as? JsonArray ?: JsonArray(emptyList())
         val apk = assets.mapNotNull { it as? JsonObject }.firstOrNull { asset ->
             isApkAsset(asset.str("downloadUrl").orEmpty().substringAfterLast('/'))
@@ -112,15 +123,15 @@ internal class SelfUpdateRepositoryImpl(
         }
         when (response.status) {
             HttpStatusCode.OK -> Unit
-            HttpStatusCode.NotFound -> error("更新源还没有发布 Release")
+            HttpStatusCode.NotFound -> throw AppFailure(AppFailureCode.NO_RELEASE)
             HttpStatusCode.Forbidden, HttpStatusCode.TooManyRequests ->
-                error("GitHub 接口限流，请稍后再试")
-            else -> error("检查失败（HTTP ${response.status.value}）")
+                throw AppFailure(AppFailureCode.RATE_LIMIT)
+            else -> throw AppFailure(AppFailureCode.UNKNOWN)
         }
         val obj = json.parseToJsonElement(response.bodyAsText()) as? JsonObject
-            ?: error("返回内容无法解析")
+            ?: throw AppFailure(AppFailureCode.BAD_RESPONSE)
         val tag = obj.str("tag_name").orEmpty().trim().removePrefix("v").removePrefix("V")
-        if (tag.isBlank()) error("发布信息缺少版本号")
+        if (tag.isBlank()) throw AppFailure(AppFailureCode.BAD_RESPONSE)
         val assets = obj["assets"] as? JsonArray ?: JsonArray(emptyList())
         val apk = assets.mapNotNull { it as? JsonObject }.firstOrNull { asset ->
             isApkAsset(asset.str("name").orEmpty())

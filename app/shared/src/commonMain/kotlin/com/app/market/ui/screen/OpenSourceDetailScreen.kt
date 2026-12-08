@@ -19,7 +19,6 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -28,15 +27,37 @@ import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.app.market.domain.model.download.DownloadMeta
+import com.app.market.domain.model.error.AppFailure
+import com.app.market.domain.model.error.AppFailureCode
 import com.app.market.domain.model.market.AppSource
 import com.app.market.domain.model.opensource.OpenSourceApp
 import com.app.market.domain.repository.DownloadRepository
 import com.app.market.domain.repository.OpenSourceRepository
 import com.app.market.platform.UiPlatform
+import com.app.market.resources.Res
+import com.app.market.resources.error_unknown
+import com.app.market.resources.opensource_apk_size
+import com.app.market.resources.opensource_category
+import com.app.market.resources.opensource_download
+import com.app.market.resources.opensource_generic
+import com.app.market.resources.opensource_no_apk
+import com.app.market.resources.opensource_note
+import com.app.market.resources.opensource_open_github
+import com.app.market.resources.opensource_reading
+import com.app.market.resources.opensource_release_failed_hint
+import com.app.market.resources.opensource_release_unavailable
+import com.app.market.resources.opensource_repo
+import com.app.market.resources.opensource_started
+import com.app.market.resources.opensource_started_toast
+import com.app.market.resources.opensource_stars
+import com.app.market.resources.opensource_version
 import com.app.market.ui.component.AppAsyncImage
 import com.app.market.ui.component.AppButton
 import com.app.market.ui.component.CircleBackButton
-import kotlinx.coroutines.launch
+import com.app.market.ui.util.appFailureText
+import com.app.market.ui.util.openSourceCategoryLabel
+import com.app.market.ui.util.openSourceSummary
+import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.koinInject
 import top.yukonga.miuix.kmp.basic.ButtonDefaults
 import top.yukonga.miuix.kmp.basic.Card
@@ -59,21 +80,25 @@ fun OpenSourceDetailScreen(
     val downloads = koinInject<DownloadRepository>()
     val uiPlatform = koinInject<UiPlatform>()
     val uriHandler = LocalUriHandler.current
-    val scope = rememberCoroutineScope()
-    val scrollBehavior = MiuixScrollBehavior()
 
     var app by remember { mutableStateOf<OpenSourceApp?>(null) }
     var loading by remember { mutableStateOf(true) }
-    var error by remember { mutableStateOf("") }
+    var failureCode by remember { mutableStateOf<AppFailureCode?>(null) }
     var started by remember { mutableStateOf(false) }
 
     LaunchedEffect(repo) {
         loading = true
+        failureCode = null
         repository.resolve(repo)
             .onSuccess { app = it }
-            .onFailure { error = it.message ?: "读取失败" }
+            .onFailure { error -> failureCode = (error as? AppFailure)?.code ?: AppFailureCode.UNKNOWN }
         loading = false
     }
+
+    val scrollBehavior = MiuixScrollBehavior()
+    val startedToast = stringResource(Res.string.opensource_started_toast)
+    val fallbackSummary = stringResource(Res.string.opensource_generic)
+    val unknownText = "—"
 
     Scaffold(
         topBar = {
@@ -112,7 +137,7 @@ fun OpenSourceDetailScreen(
                         Spacer(Modifier.width(14.dp))
                         Column(Modifier.weight(1f)) {
                             Text(
-                                text = app?.name ?: "…",
+                                text = app?.name ?: repo.substringAfter('/'),
                                 color = MiuixTheme.colorScheme.onSurface,
                                 style = MiuixTheme.textStyles.title3,
                             )
@@ -128,7 +153,7 @@ fun OpenSourceDetailScreen(
                     }
                     Spacer(Modifier.height(12.dp))
                     Text(
-                        text = app?.summary?.takeIf { it.isNotBlank() } ?: "GitHub 开源项目",
+                        text = app?.let { openSourceSummary(it) }?.takeIf { it.isNotBlank() } ?: fallbackSummary,
                         color = MiuixTheme.colorScheme.onSurface,
                         style = MiuixTheme.textStyles.body1,
                     )
@@ -142,22 +167,23 @@ fun OpenSourceDetailScreen(
                 insideMargin = PaddingValues(16.dp),
             ) {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    DetailLine("仓库", repo)
+                    DetailLine(stringResource(Res.string.opensource_repo), repo)
                     DetailLine(
-                        "分类",
-                        app?.category ?: "—",
+                        stringResource(Res.string.opensource_category),
+                        app?.category?.takeIf { it.isNotBlank() }?.let { openSourceCategoryLabel(it) } ?: unknownText,
                     )
                     DetailLine(
-                        "Star",
-                        app?.stars?.takeIf { it > 0 }?.let { formatStars(it) } ?: "—",
+                        stringResource(Res.string.opensource_stars),
+                        app?.stars?.takeIf { it > 0 }?.let { formatStars(it) } ?: unknownText,
                     )
                     DetailLine(
-                        "最新版本",
-                        app?.versionName?.takeIf { it.isNotBlank() } ?: if (loading) "读取中…" else "—",
+                        stringResource(Res.string.opensource_version),
+                        app?.versionName?.takeIf { it.isNotBlank() }
+                            ?: if (loading) stringResource(Res.string.opensource_reading) else unknownText,
                     )
                     DetailLine(
-                        "安装包大小",
-                        app?.apkSize?.takeIf { it > 0 }?.let { formatSizeText(it) } ?: "—",
+                        stringResource(Res.string.opensource_apk_size),
+                        app?.apkSize?.takeIf { it > 0 }?.let { formatSizeText(it) } ?: unknownText,
                     )
                 }
             }
@@ -169,14 +195,15 @@ fun OpenSourceDetailScreen(
                 verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 val ready = app?.apkUrl?.isNotBlank() == true
+                val downloadLabel = when {
+                    started -> stringResource(Res.string.opensource_started)
+                    loading -> stringResource(Res.string.opensource_reading)
+                    ready -> stringResource(Res.string.opensource_download)
+                    app?.releaseError != null -> stringResource(Res.string.opensource_release_unavailable)
+                    else -> stringResource(Res.string.opensource_no_apk)
+                }
                 AppButton(
-                    text = when {
-                        started -> "已开始下载"
-                        loading -> "读取 Release…"
-                        ready -> "下载 APK"
-                        app?.releaseError?.isNotBlank() == true -> "暂时读不到 Release"
-                        else -> "该仓库未提供 APK"
-                    },
+                    text = downloadLabel,
                     onClick = {
                         val target = app ?: return@AppButton
                         downloads.start(
@@ -194,33 +221,33 @@ fun OpenSourceDetailScreen(
                             )
                         )
                         started = true
-                        uiPlatform.showToast("已加入下载，完成后会自动调起安装")
+                        uiPlatform.showToast(startedToast)
                     },
                     enabled = ready,
                     colors = ButtonDefaults.buttonColorsPrimary(),
                     modifier = Modifier.fillMaxWidth(),
                 )
-                if (app?.releaseError?.isNotBlank() == true) {
-                    Text(
-                        text = "${app?.releaseError}，可以点下面的按钮去 GitHub 手动下载。",
+                val releaseErrorMessage = app?.releaseError?.let { appFailureText(it) }
+                val plainError = failureCode?.let { appFailureText(it) }
+                when {
+                    releaseErrorMessage != null -> Text(
+                        text = stringResource(Res.string.opensource_release_failed_hint, releaseErrorMessage),
                         color = MiuixTheme.colorScheme.error,
                         style = MiuixTheme.textStyles.body2,
                     )
-                }
-                if (error.isNotBlank()) {
-                    Text(
-                        text = error,
+                    plainError != null -> Text(
+                        text = plainError,
                         color = MiuixTheme.colorScheme.error,
                         style = MiuixTheme.textStyles.body2,
                     )
                 }
                 AppButton(
-                    text = "在 GitHub 打开",
+                    text = stringResource(Res.string.opensource_open_github),
                     onClick = { uriHandler.openUri("https://github.com/$repo/releases") },
                     modifier = Modifier.fillMaxWidth(),
                 )
                 Text(
-                    text = "说明：开源专区的应用来自 GitHub Release 资产，不参与商店的「更新」检测；下载和安装沿用本应用的原有流程。",
+                    text = stringResource(Res.string.opensource_note),
                     color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
                     style = MiuixTheme.textStyles.footnote1,
                 )

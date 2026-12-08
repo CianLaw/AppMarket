@@ -16,6 +16,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
+import com.app.market.ui.util.localeIsChinese
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.getString
 
@@ -89,7 +90,7 @@ class ManualUpdateViewModel(
                 _uiState.update {
                     it.copy(
                         loading = false,
-                        errorMessage = error.message ?: "请求失败",
+                        errorMessage = error.message ?: requestFailedText(),
                         result = null,
                         noApk = false,
                         recognizedNoUpdate = false,
@@ -106,7 +107,7 @@ class ManualUpdateViewModel(
                 runCatchingCancellable {
                     sources.downloadUpdateMeta(app.source, app)
                 }.onSuccess { downloads.start(it) }.onFailure { error ->
-                    _uiState.update { it.copy(errorMessage = error.message ?: "下载失败") }
+                    _uiState.update { it.copy(errorMessage = error.message ?: downloadFailedText()) }
                 }
             } finally {
                 pendingDownloads.remove(app.packageName)
@@ -118,3 +119,9 @@ class ManualUpdateViewModel(
     fun cancelDownload(packageName: String) = downloads.cancel(packageName)
     fun clearDownload(packageName: String) = downloads.clear(packageName)
 }
+
+private fun requestFailedText(): String =
+    if (localeIsChinese()) "请求失败" else "Request failed"
+
+private fun downloadFailedText(): String =
+    if (localeIsChinese()) "下载失败" else "Download failed"

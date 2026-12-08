@@ -58,7 +58,7 @@ import com.app.market.ui.util.appDisplayName
 import com.app.market.ui.util.dominantImageColor
 import com.app.market.ui.util.installActionText
 import com.app.market.ui.util.todayAwardLabel
-import com.app.market.ui.util.todayAppSummary
+import com.app.market.ui.util.todayAppSummaryText
 import com.app.market.viewmodel.TodayViewModel
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
@@ -584,7 +584,7 @@ private fun SingleArticleAppBar(
                     overflow = TextOverflow.Ellipsis,
                 )
                 Text(
-                    text = app.todayAppSummary(),
+                    text = app.todayAppSummaryText(),
                     color = MiuixTheme.colorScheme.onPrimary.copy(alpha = 0.4f),
                     style = MiuixTheme.textStyles.body2.copy(lineHeight = 18.sp),
                     maxLines = 1,

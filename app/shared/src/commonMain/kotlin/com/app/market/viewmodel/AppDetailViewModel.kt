@@ -27,8 +27,10 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.supervisorScope
+import com.app.market.ui.util.localeIsChinese
 
-const val APP_NOT_LISTED_MESSAGE = "应用商店尚未收录此应用"
+val APP_NOT_LISTED_MESSAGE: String
+    get() = if (localeIsChinese()) "应用商店尚未收录此应用" else "This app is not in the store yet"
 
 @Immutable
 data class AppDetailUiState(

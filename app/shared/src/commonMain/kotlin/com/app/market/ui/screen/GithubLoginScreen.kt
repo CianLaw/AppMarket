@@ -45,6 +45,8 @@ import com.app.market.resources.profile_github_username
 import com.app.market.resources.profile_github_username_hint
 import com.app.market.resources.profile_github_why_body
 import com.app.market.resources.profile_github_why_title
+import com.app.market.resources.profile_sign_in_failed
+import com.app.market.resources.profile_signed_in_as
 import com.app.market.ui.component.PageVerticalPadding
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.stringResource
@@ -146,6 +148,9 @@ fun GithubLoginScreen(
                 }
             }
 
+            val signedInTemplate = stringResource(Res.string.profile_signed_in_as, "__LOGIN__")
+            val signInFailedText = stringResource(Res.string.profile_sign_in_failed)
+
             PrimaryAction(
                 text = if (loading) {
                     stringResource(Res.string.profile_github_signing_in)
@@ -161,11 +166,11 @@ fun GithubLoginScreen(
                         loading = false
                         result.fold(
                             onSuccess = { account ->
-                                message = "已登录：${account.login}"
+                                message = signedInTemplate.replace("__LOGIN__", account.login)
                                 onSignedIn()
                             },
                             onFailure = { error ->
-                                message = error.message ?: "登录失败"
+                                message = error.message ?: signInFailedText
                             },
                         )
                     }

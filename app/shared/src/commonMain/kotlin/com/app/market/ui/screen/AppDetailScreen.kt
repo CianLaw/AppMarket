@@ -163,6 +163,7 @@ import com.app.market.ui.util.LocalStripAppNameSubtitle
 import com.app.market.ui.util.allowColorSampling
 import com.app.market.ui.util.animatedRect
 import com.app.market.ui.util.appDisplayName
+import com.app.market.ui.util.ageRatingText
 import com.app.market.ui.util.rememberSmartBrief
 import com.app.market.ui.util.formatCount
 import com.app.market.ui.util.formatSize
@@ -950,7 +951,7 @@ private fun AppDetailStatsRow(
         if (ageClassification.isNotBlank()) {
             DetailStatDivider()
             DetailStat(
-                value = ageClassification,
+                value = ageRatingText(ageClassification),
                 label = ageLabel,
                 modifier = Modifier.weight(1f),
             )

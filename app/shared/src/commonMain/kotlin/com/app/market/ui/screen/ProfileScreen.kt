@@ -53,7 +53,9 @@ import com.app.market.resources.nav_profile
 import com.app.market.resources.nav_settings
 import com.app.market.resources.nav_updates
 import com.app.market.resources.profile_browsing_history
+import com.app.market.resources.error_unknown
 import com.app.market.resources.profile_check_update
+import com.app.market.resources.profile_count_item
 import com.app.market.resources.profile_count_items
 import com.app.market.resources.profile_current_version
 import com.app.market.resources.profile_help_feedback
@@ -69,15 +71,35 @@ import com.app.market.resources.profile_sign_in_hint
 import com.app.market.resources.profile_sign_out
 import com.app.market.resources.profile_signed_in_github
 import com.app.market.resources.profile_signed_in_local
+import com.app.market.resources.cancel
+import com.app.market.resources.opensource_title
+import com.app.market.resources.profile_discover
+import com.app.market.resources.profile_open_source_summary
+import com.app.market.resources.profile_update_downloaded
+import com.app.market.resources.profile_update_downloading
+import com.app.market.resources.profile_update_failed
+import com.app.market.resources.profile_update_found
+import com.app.market.resources.profile_update_found_no_size
+import com.app.market.resources.profile_update_installing
+import com.app.market.resources.profile_update_no_source_suffix
+import com.app.market.resources.profile_update_source
+import com.app.market.resources.profile_update_source_empty
+import com.app.market.resources.profile_update_source_help
+import com.app.market.resources.profile_update_source_hint
+import com.app.market.resources.profile_update_started
+import com.app.market.resources.profile_update_try_again
 import com.app.market.resources.profile_update_available
+import com.app.market.resources.save
 import com.app.market.resources.profile_update_checking
 import com.app.market.resources.profile_updates_none
 import com.app.market.resources.profile_updates_pending
+import com.app.market.domain.model.error.AppFailureCode
 import com.app.market.ui.component.AppAsyncImage
 import com.app.market.ui.component.AppTextButton
 import com.app.market.ui.component.MainTabScaffold
 import com.app.market.ui.component.PageVerticalPadding
 import com.app.market.ui.component.SectionTitle
+import com.app.market.ui.util.appFailureText
 import kotlinx.coroutines.launch
 import misc.VersionInfo
 import org.jetbrains.compose.resources.painterResource
@@ -148,26 +170,37 @@ fun ProfileTab(
     val selfApkReady = updateAvailable?.info?.apkUrl?.isNotBlank() == true
     val downloadStates by downloads.states.collectAsState()
     val selfState = downloadStates[SELF_PACKAGE_NAME]
+    val failedCode = (checkResult as? SelfUpdateResult.Failed)?.code
+    val failedText = appFailureText(failedCode)
     val checkSummary = when {
         checking -> checkingText
-        selfState?.phase == DownloadPhase.FAILED ->
-            "下载失败：${selfState?.errorMessage?.ifBlank { "请重试" } ?: "请重试"}"
-        selfState?.isComplete == true -> "新版本已下载，等安装弹窗确认即可"
-        selfState?.phase == DownloadPhase.INSTALLING -> "正在调起安装…"
+        selfState?.phase == DownloadPhase.FAILED -> stringResource(
+            Res.string.profile_update_failed,
+            selfState?.errorMessage?.ifBlank { stringResource(Res.string.profile_update_try_again) }
+                ?: stringResource(Res.string.profile_update_try_again),
+        )
+        selfState?.isComplete == true -> stringResource(Res.string.profile_update_downloaded)
+        selfState?.phase == DownloadPhase.INSTALLING -> stringResource(Res.string.profile_update_installing)
         selfState != null && selfState?.phase in setOf(DownloadPhase.DOWNLOADING, DownloadPhase.QUEUED) ->
-            "正在下载新版本 ${selfState?.progress ?: 0}%"
-        selfUpdateStarted -> "已加入下载，点这里看进度"
+            stringResource(Res.string.profile_update_downloading, selfState?.progress ?: 0)
+        selfUpdateStarted -> stringResource(Res.string.profile_update_started)
         selfApkReady -> {
             val size = updateAvailable?.info?.apkSize ?: 0L
-            val sizeText = if (size > 0) "（${formatUpdateSize(size)}）" else ""
-            "发现 v${updateAvailable?.info?.versionName}${sizeText}，点这里下载并安装"
+            val version = updateAvailable?.info?.versionName.orEmpty()
+            if (size > 0) {
+                stringResource(Res.string.profile_update_found, version, formatUpdateSize(size))
+            } else {
+                stringResource(Res.string.profile_update_found_no_size, version)
+            }
         }
         updateAvailable != null -> stringResource(
             Res.string.profile_update_available,
             updateAvailable.info.versionName,
         )
-        checkResult is SelfUpdateResult.Failed -> (checkResult as SelfUpdateResult.Failed).message
-        updateSource.isBlank() -> "$currentVersionText · 还没设置更新源"
+        checkResult is SelfUpdateResult.Failed ->
+            if (failedCode != null && failedCode != AppFailureCode.UNKNOWN) failedText
+            else (checkResult as SelfUpdateResult.Failed).message
+        updateSource.isBlank() -> currentVersionText + stringResource(Res.string.profile_update_no_source_suffix)
         else -> currentVersionText
     }
 
@@ -215,12 +248,18 @@ fun ProfileTab(
                     )
                     ArrowPreference(
                         title = stringResource(Res.string.profile_my_favorites),
-                        summary = stringResource(Res.string.profile_count_items, favoritesCount.toString()),
+                        summary = stringResource(
+                            if (favoritesCount == 1) Res.string.profile_count_item else Res.string.profile_count_items,
+                            favoritesCount.toString(),
+                        ),
                         onClick = onNavigateFavorites,
                     )
                     ArrowPreference(
                         title = stringResource(Res.string.profile_browsing_history),
-                        summary = stringResource(Res.string.profile_count_items, historyCount.toString()),
+                        summary = stringResource(
+                            if (historyCount == 1) Res.string.profile_count_item else Res.string.profile_count_items,
+                            historyCount.toString(),
+                        ),
                         onClick = onNavigateHistory,
                     )
                     if (appManagementSupported) {
@@ -237,12 +276,12 @@ fun ProfileTab(
                 }
             }
 
-            item(key = "opensource_title") { SectionTitle(text = "发现") }
+            item(key = "opensource_title") { SectionTitle(text = stringResource(Res.string.profile_discover)) }
             item(key = "opensource") {
                 Card(modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp)) {
                     ArrowPreference(
-                        title = "开源专区",
-                        summary = "GitHub 上的开源安卓应用，能下 APK 的直接装",
+                        title = stringResource(Res.string.opensource_title),
+                        summary = stringResource(Res.string.profile_open_source_summary),
                         onClick = onNavigateOpenSource,
                     )
                 }
@@ -288,8 +327,8 @@ fun ProfileTab(
                         },
                     )
                     ArrowPreference(
-                        title = "更新源",
-                        summary = updateSource.ifBlank { "未设置 · 填 GitHub 的 用户名/仓库名" },
+                        title = stringResource(Res.string.profile_update_source),
+                        summary = updateSource.ifBlank { stringResource(Res.string.profile_update_source_empty) },
                         onClick = { showSourceDialog = true },
                     )
                     ArrowPreference(
@@ -344,31 +383,31 @@ private fun UpdateSourceDialog(
     var value by remember(show, initial) { mutableStateOf(initial) }
     WindowDialog(
         show = show,
-        title = "更新源",
+        title = stringResource(Res.string.profile_update_source),
         onDismissRequest = onDismiss,
     ) {
         Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Text(
-                text = "填你自己的 GitHub 仓库（用户名/仓库名）。发布新版本时把 APK 传到 Release、tag 写成 v2.4.1 这种格式，应用内就能检测到并直接下载安装。",
+                text = stringResource(Res.string.profile_update_source_help),
                 color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
                 style = MiuixTheme.textStyles.body2,
             )
             TextField(
                 value = value,
                 onValueChange = { value = it },
-                label = "例如 yourname/AppMarket",
+                label = stringResource(Res.string.profile_update_source_hint),
                 singleLine = true,
                 modifier = Modifier.fillMaxWidth(),
             )
             Row(modifier = Modifier.fillMaxWidth()) {
                 AppTextButton(
-                    text = "取消",
+                    text = stringResource(Res.string.cancel),
                     onClick = onDismiss,
                     modifier = Modifier.weight(1f),
                 )
                 Spacer(Modifier.width(12.dp))
                 AppTextButton(
-                    text = "保存",
+                    text = stringResource(Res.string.save),
                     colors = ButtonDefaults.textButtonColorsPrimary(),
                     onClick = { onSave(value) },
                     modifier = Modifier.weight(1f),

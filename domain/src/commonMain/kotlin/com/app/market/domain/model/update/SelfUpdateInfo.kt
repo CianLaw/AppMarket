@@ -1,5 +1,7 @@
 package com.app.market.domain.model.update
 
+import com.app.market.domain.model.error.AppFailureCode
+
 /**
  * 应用自身的版本更新信息（不是被管理的第三方应用）。
  *
@@ -22,6 +24,12 @@ sealed interface SelfUpdateResult {
     /** 有可用更新。 */
     data class Available(val info: SelfUpdateInfo) : SelfUpdateResult
 
-    /** 检查失败（网络、限流、尚未发布正式版等）。 */
-    data class Failed(val message: String) : SelfUpdateResult
+    /**
+     * 检查失败。[code] 用于界面翻译，[message] 只留给日志；
+     * 界面优先按 code 取文案，取不到才退回 message。
+     */
+    data class Failed(
+        val message: String,
+        val code: AppFailureCode = AppFailureCode.UNKNOWN,
+    ) : SelfUpdateResult
 }

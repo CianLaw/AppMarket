@@ -1,6 +1,11 @@
 package com.app.market.ui.util
 
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.text.intl.Locale
 import com.app.market.domain.model.market.MarketAppInfo
+import com.app.market.resources.Res
+import com.app.market.resources.format_installs
+import org.jetbrains.compose.resources.stringResource
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.toLocalDateTime
@@ -27,17 +32,39 @@ private const val YI = 100_000_000L
  * 人类可读的计数：低于一万显示原值，一万及以上用「万」，一亿及以上用「亿」，
  * 例如 50000 -> "5万"、123456 -> "12.3万"、250000000 -> "2.5亿"。非正数返回空串。
  */
-fun formatCount(count: Long): String = when {
-    count <= 0 -> ""
-    count < WAN -> count.toString()
-    count < YI -> oneDecimal(count, WAN) + "万"
-    else -> oneDecimal(count, YI) + "亿"
+fun formatCount(count: Long): String {
+    if (count <= 0) return ""
+    val chinese = isChineseLocale()
+    if (!chinese) {
+        return when {
+            count < 1_000 -> count.toString()
+            count < 1_000_000 -> oneDecimal(count, 1_000) + "K"
+            else -> oneDecimal(count, 1_000_000) + "M"
+        }
+    }
+    return when {
+        count < WAN -> count.toString()
+        count < YI -> oneDecimal(count, WAN) + "万"
+        else -> oneDecimal(count, YI) + "亿"
+    }
 }
 
-/** 「今日」应用卡片副标题，优先展示商店分类和安装次数。 */
+/** 数据格式化跟着界面语言走：中文用万亿，英文用 K/M。 */
+internal fun isChineseLocale(): Boolean = Locale.current.language.startsWith("zh")
+
+/** 「今日」应用卡片副标题（中文口径，供测试与非界面场景使用）。 */
 fun MarketAppInfo.todayAppSummary(): String = buildList {
     category.trim().takeIf(String::isNotBlank)?.let(::add)
     formatCount(downloadCount).takeIf(String::isNotBlank)?.let { add("${it}次安装") }
+}.joinToString(" | ").ifBlank { publisherName.ifBlank { packageName } }
+
+/** 「今日」应用卡片副标题，中英文都从资源里取「x 次安装 / x installs」。 */
+@Composable
+fun MarketAppInfo.todayAppSummaryText(): String = buildList {
+    category.trim().takeIf(String::isNotBlank)?.let(::add)
+    formatCount(downloadCount).takeIf(String::isNotBlank)?.let {
+        add(stringResource(Res.string.format_installs, it))
+    }
 }.joinToString(" | ").ifBlank { publisherName.ifBlank { packageName } }
 
 /** 今日奖项标签：标题已经是应用名时不重复显示应用名。 */

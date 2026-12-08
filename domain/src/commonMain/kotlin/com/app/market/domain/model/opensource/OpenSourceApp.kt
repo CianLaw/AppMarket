@@ -1,5 +1,7 @@
 package com.app.market.domain.model.opensource
 
+import com.app.market.domain.model.error.AppFailureCode
+
 /**
  * GitHub 上的开源安卓应用。
  *
@@ -11,7 +13,9 @@ data class OpenSourceApp(
     val repo: String,
     val name: String,
     val summary: String,
-    /** 分类标签：工具 / 影音 / 社交 / 开发 / 系统 / 阅读 / 游戏 */
+    /** 英文简介；空串表示只有中文（搜索结果里 GitHub 的描述本身就是英文，会填在 summary 里）。 */
+    val summaryEn: String = "",
+    /** 分类键：tools / media / reading / system / social / maps / dev（不存中文，界面自己翻译） */
     val category: String,
     val iconUrl: String,
     val stars: Long = 0,
@@ -23,8 +27,8 @@ data class OpenSourceApp(
     val releaseNotes: String = "",
     val homepage: String = "",
     val featured: Boolean = false,
-    /** 读取 Release 失败时的原因（限流/网络），非空表示当前拿不到安装包信息 */
-    val releaseError: String = "",
+    /** 读取 Release 失败的可翻译原因；非空表示当前拿不到安装包信息 */
+    val releaseError: AppFailureCode? = null,
 ) {
     /** 下载、状态键用的稳定标识：有包名用包名，没有就用仓库名生成。 */
     val downloadKey: String
@@ -36,6 +40,7 @@ data class OpenSourceSeed(
     val repo: String,
     val name: String,
     val summary: String,
+    val summaryEn: String,
     val category: String,
     val packageName: String = "",
     val iconUrlOverride: String = "",
