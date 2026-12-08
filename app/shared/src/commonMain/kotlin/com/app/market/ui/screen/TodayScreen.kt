@@ -257,7 +257,7 @@ private fun openArticle(item: TodayFeaturedItem, onClickArticle: (TodayArticle) 
 }
 
 @Composable
-private fun PendingUpdatesCard(
+internal fun PendingUpdatesCard(
     updates: List<MarketAppInfo>,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,

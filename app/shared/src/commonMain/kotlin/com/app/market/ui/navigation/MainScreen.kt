@@ -52,6 +52,7 @@ import com.app.market.domain.repository.ThemePreferencesRepository
 import com.app.market.platform.UiPlatform
 import com.app.market.resources.Res
 import com.app.market.resources.nav_profile
+import com.app.market.resources.nav_apps
 import com.app.market.resources.nav_search
 import com.app.market.resources.nav_settings
 import com.app.market.resources.nav_today
@@ -63,7 +64,6 @@ import com.app.market.ui.component.blur.rememberBlurBackdrop
 import com.app.market.ui.screen.SearchTab
 import com.app.market.ui.component.PersonIcon
 import com.app.market.ui.screen.ProfileTab
-import com.app.market.ui.screen.TodayTab
 import com.app.market.ui.screen.UpdatesTab
 import com.app.market.ui.theme.LocalEnableFloatingBottomBar
 import com.app.market.ui.theme.LocalEnableFloatingBottomBarBlur
@@ -71,6 +71,7 @@ import com.app.market.ui.theme.LocalEnableNavigationBadge
 import com.app.market.ui.util.rememberIsWideScreen
 import com.app.market.viewmodel.InstallerSettingsViewModel
 import com.app.market.viewmodel.SearchViewModel
+import com.app.market.ui.screen.AppsTab
 import com.app.market.viewmodel.TodayViewModel
 import com.app.market.viewmodel.UpdatesViewModel
 import kotlinx.coroutines.CoroutineScope
@@ -93,7 +94,7 @@ import top.yukonga.miuix.kmp.basic.rememberNavigationRailState
 import top.yukonga.miuix.kmp.blur.layerBackdrop
 import top.yukonga.miuix.kmp.blur.rememberLayerBackdrop
 import top.yukonga.miuix.kmp.icon.MiuixIcons
-import top.yukonga.miuix.kmp.icon.extended.Create
+import top.yukonga.miuix.kmp.icon.extended.GridView
 import top.yukonga.miuix.kmp.icon.extended.Search
 import top.yukonga.miuix.kmp.icon.extended.Settings
 import top.yukonga.miuix.kmp.icon.extended.Update
@@ -101,7 +102,7 @@ import top.yukonga.miuix.kmp.theme.MiuixTheme
 import kotlin.math.abs
 
 // 主页签集合按平台能力裁剪：桌面端（无法扫描已装应用 / 安装）不含「更新」。
-private enum class MainTab { Today, Updates, Search, Profile }
+private enum class MainTab { Apps, Updates, Search, Profile }
 
 /** 「帮助与反馈」直接指向仓库的 Issues 列表。 */
 private const val FEEDBACK_ISSUES_URL = "https://github.com/YXBwbWFya2V0/AppMarket/issues"
@@ -126,7 +127,7 @@ fun MainPage(
     val appManagementSupported = uiPlatform.packageInstallationSupported
     val tabs = remember(appManagementSupported) {
         buildList {
-            add(MainTab.Today)
+            add(MainTab.Apps)
             if (appManagementSupported) add(MainTab.Updates)
             add(MainTab.Search)
             add(MainTab.Profile)
@@ -203,7 +204,7 @@ fun MainPage(
             verticalAlignment = Alignment.Top,
         ) { page ->
             when (tabs[page]) {
-                MainTab.Today -> TodayTab(
+                MainTab.Apps -> AppsTab(
                     viewModel = todayViewModel,
                     updatesViewModel = updatesViewModel.takeIf { appManagementSupported },
                     bottomPadding = bottomPadding,
@@ -211,6 +212,10 @@ fun MainPage(
                     onClickArticle = { article ->
                         navigator.push(Route.TodayArticle(article.rId))
                     },
+                    onClickCategory = { title, keyword ->
+                        navigator.push(Route.Category(title = title, keyword = keyword))
+                    },
+                    onClickApp = openDetail,
                 )
 
                 MainTab.Updates -> UpdatesTab(
@@ -394,14 +399,14 @@ fun MainPage(
 }
 
 private fun HomePage.toTab(): MainTab = when (this) {
-    HomePage.TODAY -> MainTab.Today
+    HomePage.TODAY -> MainTab.Apps
     HomePage.UPDATES -> MainTab.Updates
     HomePage.SEARCH -> MainTab.Search
 }
 
 private val MainTab.icon
     get() = when (this) {
-        MainTab.Today -> MiuixIcons.Create
+        MainTab.Apps -> MiuixIcons.GridView
         MainTab.Updates -> MiuixIcons.Update
         MainTab.Search -> MiuixIcons.Search
         MainTab.Profile -> PersonIcon
@@ -409,7 +414,7 @@ private val MainTab.icon
 
 private val MainTab.labelRes
     get() = when (this) {
-        MainTab.Today -> Res.string.nav_today
+        MainTab.Apps -> Res.string.nav_apps
         MainTab.Updates -> Res.string.nav_updates
         MainTab.Search -> Res.string.nav_search
         MainTab.Profile -> Res.string.nav_profile

@@ -29,6 +29,7 @@ import com.app.market.ui.screen.DeviceProfileScreen
 import com.app.market.ui.screen.DownloadingAppsScreen
 import com.app.market.ui.screen.HistoricalVersionsScreen
 import com.app.market.ui.screen.IgnoredAppsScreen
+import com.app.market.ui.screen.CategoryScreen
 import com.app.market.ui.screen.InstalledAppsScreen
 import com.app.market.ui.screen.InstallerSettingsScreen
 import com.app.market.ui.screen.ManualUpdateScreen
@@ -316,6 +317,24 @@ fun AppNavigation(
                     onNavigateAbout = { navigator.push(Route.About) },
                     onNavigateTheme = { navigator.push(Route.ThemeSettings) },
                     onBack = { navigator.pop() },
+                )
+            }
+            entry<Route.Category>(swipeDismiss = swipeBackDirection) { key ->
+                CategoryScreen(
+                    title = key.title,
+                    keyword = key.keyword,
+                    viewModel = koinViewModel<SearchViewModel>(),
+                    onBack = { navigator.pop() },
+                    onOpenDetail = { app ->
+                        navigator.push(
+                            Route.AppDetail(
+                                appId = app.appId,
+                                packageName = app.packageName,
+                                displayName = app.displayName,
+                                source = app.source,
+                            )
+                        )
+                    },
                 )
             }
             entry<Route.OpenSource>(swipeDismiss = swipeBackDirection) {

@@ -45,7 +45,7 @@ import com.app.market.resources.manual_update
 import com.app.market.resources.manual_update_summary
 import com.app.market.resources.nav_search
 import com.app.market.resources.nav_settings
-import com.app.market.resources.nav_today
+import com.app.market.resources.nav_apps
 import com.app.market.resources.nav_updates
 import com.app.market.resources.remove_search_ads
 import com.app.market.resources.remove_search_ads_summary
@@ -371,7 +371,7 @@ fun SettingsTab(
 
 private val HomePage.labelRes
     get() = when (this) {
-        HomePage.TODAY -> Res.string.nav_today
+        HomePage.TODAY -> Res.string.nav_apps
         HomePage.UPDATES -> Res.string.nav_updates
         HomePage.SEARCH -> Res.string.nav_search
     }

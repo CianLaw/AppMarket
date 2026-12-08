@@ -3,6 +3,21 @@
 
     <!-- Navigation -->
     <string name="nav_today">Today</string>
+    <string name="nav_apps">Apps</string>
+    <!-- 应用页 -->
+    <string name="apps_categories">Categories</string>
+    <string name="apps_featured">Editors' Picks</string>
+    <string name="apps_popular">Popular apps</string>
+    <string name="category_game">Games</string>
+    <string name="category_social">Social</string>
+    <string name="category_video">Video</string>
+    <string name="category_photo">Camera</string>
+    <string name="category_tools">Tools</string>
+    <string name="category_shopping">Shopping</string>
+    <string name="category_study">Study</string>
+    <string name="category_travel">Travel</string>
+    <string name="category_life">Life</string>
+    <string name="category_finance">Finance</string>
     <string name="nav_updates">Updates</string>
     <string name="nav_search">Search</string>
     <string name="nav_settings">Settings</string>

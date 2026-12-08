@@ -78,4 +78,8 @@ sealed interface Route : NavKey {
     /** 已装应用清单（本地包管理）。 */
     @Serializable
     data object InstalledApps : Route
+
+    /** 「应用」页的分类浏览：用分类关键词走商店检索。 */
+    @Serializable
+    data class Category(val title: String, val keyword: String) : Route
 }

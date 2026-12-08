@@ -6,6 +6,21 @@
     <string name="nav_search">搜索</string>
     <string name="nav_settings">设置</string>
     <string name="nav_today">今日</string>
+    <string name="nav_apps">应用</string>
+    <!-- 应用页 -->
+    <string name="apps_categories">分类</string>
+    <string name="apps_featured">编辑精选</string>
+    <string name="apps_popular">热门应用</string>
+    <string name="category_game">游戏</string>
+    <string name="category_social">社交</string>
+    <string name="category_video">影音</string>
+    <string name="category_photo">摄影</string>
+    <string name="category_tools">工具</string>
+    <string name="category_shopping">购物</string>
+    <string name="category_study">学习</string>
+    <string name="category_travel">出行</string>
+    <string name="category_life">生活</string>
+    <string name="category_finance">金融</string>
 
     <!-- Common -->
     <string name="back">返回</string>

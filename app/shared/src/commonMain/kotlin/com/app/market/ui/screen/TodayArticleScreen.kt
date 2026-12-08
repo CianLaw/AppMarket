@@ -150,7 +150,8 @@ fun TodayArticleScreen(
         title = collapsedTitle,
         onBack = onBack,
         expandedContentBehindToolbar = true,
-        expandedNavigationIconTint = MiuixTheme.colorScheme.onPrimary,
+        // 圆键底色跟 surfaceContainer 走，图标也跟着走 onSurface；用 onPrimary 会在浅色下白底白箭头。
+        expandedNavigationIconTint = MiuixTheme.colorScheme.onSurface,
         showNavigationIcon = !isDeveloperLecture,
         applyWindowInsets = applyWindowInsets,
         expandedContent = {
