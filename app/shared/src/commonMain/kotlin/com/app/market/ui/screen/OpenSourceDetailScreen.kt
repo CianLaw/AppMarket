@@ -75,6 +75,9 @@ import top.yukonga.miuix.kmp.theme.MiuixTheme
 fun OpenSourceDetailScreen(
     repo: String,
     onBack: () -> Unit,
+    categoryHint: String = "",
+    starsHint: Long = -1L,
+    nameHint: String = "",
 ) {
     val repository = koinInject<OpenSourceRepository>()
     val downloads = koinInject<DownloadRepository>()
@@ -89,7 +92,9 @@ fun OpenSourceDetailScreen(
     LaunchedEffect(repo) {
         loading = true
         failureCode = null
-        repository.resolve(repo)
+        // 兜底：即便数据层意外抛异常，也不能让 Compose 协程崩掉整个应用。
+        runCatching { repository.resolve(repo) }
+            .getOrElse { Result.failure(it) }
             .onSuccess { app = it }
             .onFailure { error -> failureCode = (error as? AppFailure)?.code ?: AppFailureCode.UNKNOWN }
         loading = false
@@ -103,7 +108,8 @@ fun OpenSourceDetailScreen(
     Scaffold(
         topBar = {
             SmallTopAppBar(
-                title = app?.name ?: repo.substringAfter('/'),
+                title = app?.name?.takeIf { it.isNotBlank() } ?: nameHint.takeIf { it.isNotBlank() }
+                    ?: repo.substringAfter('/'),
                 scrollBehavior = scrollBehavior,
                 navigationIcon = { CircleBackButton(onClick = onBack) },
             )
@@ -137,7 +143,9 @@ fun OpenSourceDetailScreen(
                         Spacer(Modifier.width(14.dp))
                         Column(Modifier.weight(1f)) {
                             Text(
-                                text = app?.name ?: repo.substringAfter('/'),
+                                text = app?.name?.takeIf { it.isNotBlank() }
+                                    ?: nameHint.takeIf { it.isNotBlank() }
+                                    ?: repo.substringAfter('/'),
                                 color = MiuixTheme.colorScheme.onSurface,
                                 style = MiuixTheme.textStyles.title3,
                             )
@@ -170,11 +178,14 @@ fun OpenSourceDetailScreen(
                     DetailLine(stringResource(Res.string.opensource_repo), repo)
                     DetailLine(
                         stringResource(Res.string.opensource_category),
-                        app?.category?.takeIf { it.isNotBlank() }?.let { openSourceCategoryLabel(it) } ?: unknownText,
+                        (categoryHint.takeIf { it.isNotBlank() } ?: app?.category)
+                            ?.takeIf { it.isNotBlank() }
+                            ?.let { openSourceCategoryLabel(it) } ?: unknownText,
                     )
                     DetailLine(
                         stringResource(Res.string.opensource_stars),
-                        app?.stars?.takeIf { it > 0 }?.let { formatStars(it) } ?: unknownText,
+                        (app?.stars?.takeIf { it > 0 } ?: starsHint.takeIf { it > 0 })
+                            ?.let { formatStars(it) } ?: unknownText,
                     )
                     DetailLine(
                         stringResource(Res.string.opensource_version),
@@ -194,6 +205,15 @@ fun OpenSourceDetailScreen(
                     .padding(horizontal = 12.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
+                AppButton(
+                    text = stringResource(Res.string.opensource_open_github),
+                    onClick = {
+                        val url = app?.homepage?.takeIf { it.isNotBlank() } ?: "https://github.com/$repo"
+                        uriHandler.openUri(url)
+                    },
+                    colors = ButtonDefaults.buttonColorsPrimary(),
+                    modifier = Modifier.fillMaxWidth(),
+                )
                 val ready = app?.apkUrl?.isNotBlank() == true
                 val downloadLabel = when {
                     started -> stringResource(Res.string.opensource_started)
@@ -224,7 +244,6 @@ fun OpenSourceDetailScreen(
                         uiPlatform.showToast(startedToast)
                     },
                     enabled = ready,
-                    colors = ButtonDefaults.buttonColorsPrimary(),
                     modifier = Modifier.fillMaxWidth(),
                 )
                 val releaseErrorMessage = app?.releaseError?.let { appFailureText(it) }
@@ -241,11 +260,7 @@ fun OpenSourceDetailScreen(
                         style = MiuixTheme.textStyles.body2,
                     )
                 }
-                AppButton(
-                    text = stringResource(Res.string.opensource_open_github),
-                    onClick = { uriHandler.openUri("https://github.com/$repo/releases") },
-                    modifier = Modifier.fillMaxWidth(),
-                )
+
                 Text(
                     text = stringResource(Res.string.opensource_note),
                     color = MiuixTheme.colorScheme.onSurfaceVariantSummary,

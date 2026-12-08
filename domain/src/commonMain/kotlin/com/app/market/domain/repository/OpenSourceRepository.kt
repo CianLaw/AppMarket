@@ -1,6 +1,7 @@
 package com.app.market.domain.repository
 
 import com.app.market.domain.model.opensource.OpenSourceApp
+import com.app.market.domain.model.opensource.OpenSourceBrowsePage
 
 /**
  * GitHub 开源应用专区。
@@ -21,4 +22,10 @@ interface OpenSourceRepository {
 
     /** 分类顺序（用于 UI 上的筛选 chip）。 */
     fun categories(): List<String>
+
+    /** 可浏览的分类（GitHub 没有分类接口，这里每个 key 对应一条 topic 检索）。 */
+    fun browseCategories(): List<String>
+
+    /** 按分类浏览仓库；不按星数过滤，0 星仓库照样出现在结果里。 */
+    suspend fun browse(category: String, page: Int = 1): Result<OpenSourceBrowsePage>
 }

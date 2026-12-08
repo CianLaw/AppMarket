@@ -67,7 +67,12 @@ sealed interface Route : NavKey {
     data object OpenSource : Route
 
     @Serializable
-    data class OpenSourceDetail(val repo: String) : Route
+    data class OpenSourceDetail(
+        val repo: String,
+        val category: String = "",
+        val stars: Long = -1L,
+        val name: String = "",
+    ) : Route
 
     @Serializable
     data object BrowsingHistory : Route

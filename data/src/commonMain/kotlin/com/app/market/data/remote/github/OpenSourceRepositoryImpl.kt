@@ -3,6 +3,7 @@ package com.app.market.data.remote.github
 import com.app.market.domain.model.error.AppFailure
 import com.app.market.domain.model.error.AppFailureCode
 import com.app.market.domain.model.opensource.OpenSourceApp
+import com.app.market.domain.model.opensource.OpenSourceBrowsePage
 import com.app.market.domain.model.opensource.OpenSourceSeed
 import com.app.market.domain.repository.OpenSourceRepository
 import io.ktor.client.HttpClient
@@ -79,6 +80,37 @@ internal class OpenSourceRepositoryImpl(
             }
         }
 
+    override fun browseCategories(): List<String> = BROWSE_CATEGORIES.keys.toList()
+
+    override suspend fun browse(category: String, page: Int): Result<OpenSourceBrowsePage> =
+        withContext(Dispatchers.Default) {
+            val topic = BROWSE_CATEGORIES[category]
+                ?: return@withContext Result.failure(AppFailure(AppFailureCode.UNKNOWN))
+            runCatching {
+                val safePage = page.coerceIn(1, MAX_PAGE)
+                val response = http.get(
+                    "$API_BASE/search/repositories?q=${topic.encodeURLParameter()}" +
+                            "&sort=stars&order=desc&per_page=$PER_PAGE&page=$safePage"
+                ) { githubHeaders() }
+                when (response.status) {
+                    HttpStatusCode.OK -> {
+                        val body = response.bodyAsText()
+                        val items = parseSearch(body, category)
+                        val total = totalCount(body)
+                        OpenSourceBrowsePage(
+                            items = items,
+                            // GitHub 搜索页码上限 34（1000 条 / 30 条一页），到底就不再请求
+                            hasMore = items.isNotEmpty() && safePage < MAX_PAGE && total > safePage.toLong() * PER_PAGE,
+                            total = total,
+                        )
+                    }
+                    HttpStatusCode.Forbidden, HttpStatusCode.TooManyRequests ->
+                        throw AppFailure(AppFailureCode.RATE_LIMIT)
+                    else -> throw AppFailure(AppFailureCode.UNKNOWN)
+                }
+            }
+        }
+
     override suspend fun resolve(repo: String): Result<OpenSourceApp> =
         withContext(Dispatchers.Default) {
             cache[repo]?.let { (mark, app) ->
@@ -87,14 +119,19 @@ internal class OpenSourceRepositoryImpl(
             val seed = SEEDS.firstOrNull { it.repo.equals(repo, ignoreCase = true) }
             // 先用不需要 token、也没有每小时 60 次限制的镜像接口，失败再退回官方 API。
             val mirrored = runCatching { fetchUnghRelease(repo, seed) }
-            val resolved = mirrored.getOrNull() ?: runCatching { fetchGithubRelease(repo, seed) }
-                .getOrElse { cause ->
-                    val fallback = seed ?: throw cause
-                    return@withContext Result.success(
-                        featured().first { it.repo == fallback.repo }
-                            .copy(releaseError = (cause as? AppFailure)?.code ?: AppFailureCode.UNKNOWN)
-                    )
-                }
+            val official = if (mirrored.isSuccess) null else runCatching { fetchGithubRelease(repo, seed) }
+            val resolved = mirrored.getOrNull() ?: official?.getOrNull()
+            // 两个接口都失败时也必须给出可用的详情骨架（至少能跳到仓库主页），
+            // 绝不能把异常抛给界面：Compose 的 LaunchedEffect 里抛出会直接闪退。
+            resolved ?: return@withContext Result.success(
+                basicApp(
+                    repo = repo,
+                    seed = seed,
+                    code = (mirrored.exceptionOrNull() as? AppFailure)?.code
+                        ?: (official?.exceptionOrNull() as? AppFailure)?.code
+                        ?: AppFailureCode.UNKNOWN,
+                )
+            )
             val withStars = if (mirrored.isSuccess && resolved.stars <= 0) {
                 resolved.copy(stars = fetchUnghStars(repo))
             } else {
@@ -103,6 +140,21 @@ internal class OpenSourceRepositoryImpl(
             cache[repo] = kotlin.time.TimeSource.Monotonic.markNow() to withStars
             Result.success(withStars)
         }
+
+    /** 接口全挂时的最小详情：只有仓库名、主页和错误码，保证页面不崩、可跳转。 */
+    private fun basicApp(repo: String, seed: OpenSourceSeed?, code: AppFailureCode): OpenSourceApp =
+        OpenSourceApp(
+            repo = repo,
+            name = seed?.name ?: repo.substringAfter('/'),
+            summary = seed?.summary.orEmpty(),
+            summaryEn = seed?.summaryEn.orEmpty(),
+            category = seed?.category ?: DEFAULT_CATEGORY,
+            iconUrl = ownerAvatar(repo),
+            packageName = seed?.packageName.orEmpty(),
+            homepage = "https://github.com/$repo",
+            releaseError = code,
+            featured = seed != null,
+        )
 
     /** ungh.cc 是对 GitHub 公开数据的只读镜像，无需鉴权，也不会按 IP 限流。 */
     private suspend fun fetchUnghRelease(repo: String, seed: OpenSourceSeed?): OpenSourceApp {
@@ -122,7 +174,7 @@ internal class OpenSourceRepositoryImpl(
         return OpenSourceApp(
             repo = repo,
             name = seed?.name ?: repo.substringAfter('/'),
-            summary = seed?.summary ?: notes.lineSequence().firstOrNull { it.isNotBlank() }.orEmpty(),
+            summary = seed?.summary ?: plainSummary(notes),
             summaryEn = seed?.summaryEn.orEmpty(),
             category = seed?.category ?: DEFAULT_CATEGORY,
             iconUrl = ownerAvatar(repo),
@@ -135,6 +187,16 @@ internal class OpenSourceRepositoryImpl(
             featured = seed != null,
         )
     }
+
+    /** Release 说明是 Markdown，列表里只需要一句干净的话：去掉标题井号、链接地址和行内标记。 */
+    private fun plainSummary(notes: String): String =
+        notes.lineSequence()
+            .map { it.trim().trimStart('#').trim() }
+            .firstOrNull { it.isNotBlank() }
+            .orEmpty()
+            .replace(Regex("\\[([^\\]]*)]\\([^)]*\\)"), "$1")
+            .replace(Regex("[`*_>]"), "")
+            .trim()
 
     /** 镜像接口顺手补个 star 数，失败就算了，不影响详情展示。 */
     private suspend fun fetchUnghStars(repo: String): Long = runCatching {
@@ -157,7 +219,7 @@ internal class OpenSourceRepositoryImpl(
         return parseRelease(response.bodyAsText(), repo, seed)
     }
 
-    private fun parseSearch(body: String): List<OpenSourceApp> {
+    private fun parseSearch(body: String, category: String = ""): List<OpenSourceApp> {
         val root = json.parseToJsonElement(body) as? JsonObject
             ?: throw AppFailure(AppFailureCode.BAD_RESPONSE)
         val items = root["items"] as? JsonArray ?: return emptyList()
@@ -171,9 +233,10 @@ internal class OpenSourceRepositoryImpl(
                 name = seed?.name ?: obj.str("name").orEmpty().ifBlank { fullName.substringAfter('/') },
                 summary = seed?.summary ?: obj.str("description").orEmpty(),
                 summaryEn = seed?.summaryEn.orEmpty(),
-                category = seed?.category ?: guessCategory(obj.str("language").orEmpty(), fullName),
+                category = category.ifBlank { seed?.category ?: guessCategory(obj.str("language").orEmpty(), fullName) },
                 iconUrl = ownerAvatar(fullName),
                 stars = obj["stargazers_count"]?.let { (it as? JsonPrimitive)?.longOrNull } ?: 0L,
+                language = obj.str("language").orEmpty(),
                 packageName = seed?.packageName.orEmpty(),
                 homepage = obj.str("html_url").orEmpty().ifBlank { "https://github.com/$fullName" },
                 featured = false,
@@ -228,6 +291,12 @@ internal class OpenSourceRepositoryImpl(
         header(HttpHeaders.UserAgent, "AppMarket")
     }
 
+    private fun totalCount(body: String): Long =
+        (json.parseToJsonElement(body) as? JsonObject)
+            ?.get("total_count")
+            ?.let { (it as? JsonPrimitive)?.longOrNull }
+            ?: 0L
+
     private fun JsonObject.str(key: String): String? =
         (this[key] as? JsonPrimitive)?.contentOrNull
 
@@ -239,6 +308,23 @@ internal class OpenSourceRepositoryImpl(
 
         /** 分类键，界面负责翻译成中文/英文。 */
         val CATEGORIES = listOf("tools", "media", "reading", "system", "social", "maps", "dev")
+
+        /** 分类浏览：每个 key 对应一条 GitHub topic 检索，按星数降序，0 星仓库也会出现在后面。 */
+        val BROWSE_CATEGORIES = linkedMapOf(
+            "apps" to "topic:android-app",
+            "game" to "topic:android-game",
+            "media" to "topic:music-player",
+            "reading" to "topic:ebook",
+            "tools" to "topic:android-tools",
+            "dev" to "topic:android-library",
+            "system" to "topic:android-customization",
+            "security" to "topic:android-security",
+            "ai" to "topic:llm",
+            "desktop" to "topic:android-launcher",
+        )
+
+        const val PER_PAGE = 30
+        const val MAX_PAGE = 33
 
         val SEEDS = listOf(
             OpenSourceSeed(

@@ -3,6 +3,7 @@ package com.app.market.ui.screen
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -16,13 +17,18 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -32,12 +38,18 @@ import com.app.market.domain.model.error.AppFailure
 import com.app.market.domain.model.error.AppFailureCode
 import com.app.market.domain.model.opensource.OpenSourceApp
 import com.app.market.domain.repository.OpenSourceRepository
+import com.app.market.domain.model.opensource.OpenSourceBrowsePage
 import com.app.market.resources.Res
 import com.app.market.resources.opensource_all
+import com.app.market.resources.opensource_cat_ai
+import com.app.market.resources.opensource_cat_apps
+import com.app.market.resources.opensource_cat_desktop
 import com.app.market.resources.opensource_cat_dev
+import com.app.market.resources.opensource_cat_game
 import com.app.market.resources.opensource_cat_maps
 import com.app.market.resources.opensource_cat_media
 import com.app.market.resources.opensource_cat_reading
+import com.app.market.resources.opensource_cat_security
 import com.app.market.resources.opensource_cat_social
 import com.app.market.resources.opensource_cat_system
 import com.app.market.resources.opensource_cat_tools
@@ -53,11 +65,13 @@ import com.app.market.ui.component.AppButton
 import com.app.market.ui.component.CircleBackButton
 import com.app.market.ui.util.appFailureText
 import com.app.market.ui.util.openSourceSummary
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.koinInject
 import top.yukonga.miuix.kmp.basic.ButtonDefaults
 import top.yukonga.miuix.kmp.basic.Card
+import top.yukonga.miuix.kmp.basic.InfiniteProgressIndicator
 import top.yukonga.miuix.kmp.basic.InputField
 import top.yukonga.miuix.kmp.basic.MiuixScrollBehavior
 import top.yukonga.miuix.kmp.basic.Scaffold
@@ -66,58 +80,118 @@ import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 /**
- * 开源专区：GitHub 上挂了 Release APK 的项目集合。
- * 与商店来源完全独立——不参与「今日 / 更新 / 来源选择」。
+ * 开源专区：GitHub 仓库浏览。
+ *
+ * 结构与商店一致：顶部分类 chip + 列表；只是这里不做安装，点进去跳 GitHub 网页，
+ * 仓库自带 Release APK 时才额外给下载。分类不是"排行榜"，是 topic 检索，
+ * 因为 GitHub 没有分类/榜单接口；检索不按星数过滤，0 星仓库也能翻到。
  */
 @Composable
 fun OpenSourceScreen(
     onBack: () -> Unit,
-    onOpenDetail: (String) -> Unit,
+    onOpenDetail: (OpenSourceApp) -> Unit,
 ) {
     val repository = koinInject<OpenSourceRepository>()
     val scope = rememberCoroutineScope()
     val scrollBehavior = MiuixScrollBehavior()
+    val listState = rememberLazyListState()
     val featured = remember { repository.featured() }
-    val categories = remember { listOf(ALL_CATEGORY) + repository.categories() }
+    val categories = remember { listOf(ALL_CATEGORY) + repository.browseCategories() }
 
     var keyword by remember { mutableStateOf("") }
     var category by remember { mutableStateOf(ALL_CATEGORY) }
-    var results by remember { mutableStateOf<List<OpenSourceApp>>(emptyList()) }
-    var searching by remember { mutableStateOf(false) }
-    var failureCode by remember { mutableStateOf<AppFailureCode?>(null) }
+    var items by remember { mutableStateOf<List<OpenSourceApp>>(emptyList()) }
+    var page by remember { mutableIntStateOf(0) }
+    var hasMore by remember { mutableStateOf(false) }
+    var total by remember { mutableLongStateOf(0L) }
+    var loading by remember { mutableStateOf(false) }
+    var loadingMore by remember { mutableStateOf(false) }
+    var searchMode by remember { mutableStateOf(false) }
     var emptyResult by remember { mutableStateOf(false) }
-
+    var failureCode by remember { mutableStateOf<AppFailureCode?>(null) }
     val failureText = appFailureText(failureCode)
+
+    fun applyBrowse(result: Result<OpenSourceBrowsePage>, append: Boolean) {
+        result
+            .onSuccess { browse ->
+                items = if (append) items + browse.items.filter { app -> items.none { it.repo == app.repo } } else browse.items
+                page = if (append) page + 1 else 1
+                hasMore = browse.hasMore
+                total = browse.total
+                emptyResult = items.isEmpty()
+                failureCode = null
+            }
+            .onFailure { error ->
+                failureCode = (error as? AppFailure)?.code ?: AppFailureCode.UNKNOWN
+            }
+    }
+
+    fun loadCategory(next: String) {
+        category = next
+        searchMode = false
+        keyword = ""
+        failureCode = null
+        emptyResult = false
+        loadingMore = false
+        if (next == ALL_CATEGORY) {
+            items = emptyList()
+            page = 0
+            hasMore = false
+            total = 0
+            return
+        }
+        loading = true
+        scope.launch {
+            applyBrowse(repository.browse(next, 1), append = false)
+            loading = false
+        }
+    }
 
     fun runSearch(text: String) {
         val query = text.trim()
-        if (query.isBlank()) {
-            results = emptyList()
-            failureCode = null
-            emptyResult = false
-            return
-        }
-        searching = true
+        if (query.isBlank()) return
+        searchMode = true
+        loading = true
         failureCode = null
         emptyResult = false
+        hasMore = false
         scope.launch {
             repository.search(query)
                 .onSuccess { list ->
-                    results = list
+                    items = list
                     emptyResult = list.isEmpty()
+                    total = list.size.toLong()
                 }
                 .onFailure { error ->
                     failureCode = (error as? AppFailure)?.code ?: AppFailureCode.UNKNOWN
                 }
-            searching = false
+            loading = false
         }
     }
 
-    val listSource = if (keyword.isBlank()) featured else results
-    val visible = if (category == ALL_CATEGORY) {
-        listSource
-    } else {
-        listSource.filter { it.category == category }
+    // 滚到底自动翻下一页（GitHub 搜索最多 1000 条）
+    LaunchedEffect(listState, hasMore, category, searchMode) {
+        snapshotFlow {
+            val info = listState.layoutInfo
+            val lastVisible = info.visibleItemsInfo.lastOrNull()?.index ?: -1
+            lastVisible >= 0 && info.totalItemsCount > 0 && lastVisible >= info.totalItemsCount - 3
+        }
+            .distinctUntilChanged()
+            .collect { atBottom ->
+                if (atBottom && hasMore && !loading && !loadingMore && !searchMode) {
+                    loadingMore = true
+                    scope.launch {
+                        applyBrowse(repository.browse(category, page + 1), append = true)
+                        loadingMore = false
+                    }
+                }
+            }
+    }
+
+    val visible = when {
+        searchMode -> items
+        category == ALL_CATEGORY -> featured
+        else -> items
     }
 
     Scaffold(
@@ -130,6 +204,7 @@ fun OpenSourceScreen(
         },
     ) { innerPadding ->
         LazyColumn(
+            state = listState,
             modifier = Modifier.fillMaxSize(),
             contentPadding = PaddingValues(
                 top = innerPadding.calculateTopPadding(),
@@ -167,7 +242,7 @@ fun OpenSourceScreen(
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
                     items(categories) { item ->
-                        val selected = item == category
+                        val selected = !searchMode && item == category
                         Text(
                             text = categoryLabel(item),
                             color = if (selected) MiuixTheme.colorScheme.onPrimary else MiuixTheme.colorScheme.onSurface,
@@ -178,7 +253,7 @@ fun OpenSourceScreen(
                                     if (selected) MiuixTheme.colorScheme.primary
                                     else MiuixTheme.colorScheme.surfaceContainer
                                 )
-                                .clickable { category = item }
+                                .clickable { loadCategory(item) }
                                 .padding(horizontal = 14.dp, vertical = 7.dp),
                         )
                     }
@@ -187,21 +262,35 @@ fun OpenSourceScreen(
             item(key = "hint") {
                 Column(modifier = Modifier.padding(horizontal = 20.dp)) {
                     val hint = when {
-                        searching -> stringResource(Res.string.opensource_searching)
+                        loading -> stringResource(Res.string.opensource_searching)
                         failureCode != null -> failureText
-                        emptyResult -> stringResource(Res.string.opensource_empty_result)
-                        keyword.isBlank() -> stringResource(Res.string.opensource_featured_note, featured.size)
-                        else -> stringResource(Res.string.opensource_result_count, results.size)
+                        searchMode && emptyResult -> stringResource(Res.string.opensource_empty_result)
+                        category == ALL_CATEGORY && !searchMode ->
+                            stringResource(Res.string.opensource_featured_note, featured.size)
+                        total > 0 -> stringResource(Res.string.opensource_result_count, total)
+                        else -> ""
                     }
-                    Text(
-                        text = hint,
-                        color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-                        style = MiuixTheme.textStyles.body2,
-                    )
+                    if (hint.isNotEmpty()) {
+                        Text(
+                            text = hint,
+                            color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                            style = MiuixTheme.textStyles.body2,
+                        )
+                    }
                 }
             }
             items(visible, key = { it.repo }) { app ->
-                OpenSourceRow(app = app, onClick = { onOpenDetail(app.repo) })
+                OpenSourceRow(app = app, onClick = { onOpenDetail(app) })
+            }
+            if (loadingMore) {
+                item(key = "loadmore") {
+                    Box(
+                        modifier = Modifier.fillMaxWidth().padding(vertical = 12.dp),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        InfiniteProgressIndicator(size = 22.dp)
+                    }
+                }
             }
         }
     }
@@ -210,6 +299,8 @@ fun OpenSourceScreen(
 @Composable
 private fun categoryLabel(key: String): String = when (key) {
     ALL_CATEGORY -> stringResource(Res.string.opensource_all)
+    "apps" -> stringResource(Res.string.opensource_cat_apps)
+    "game" -> stringResource(Res.string.opensource_cat_game)
     "tools" -> stringResource(Res.string.opensource_cat_tools)
     "media" -> stringResource(Res.string.opensource_cat_media)
     "reading" -> stringResource(Res.string.opensource_cat_reading)
@@ -217,6 +308,9 @@ private fun categoryLabel(key: String): String = when (key) {
     "social" -> stringResource(Res.string.opensource_cat_social)
     "maps" -> stringResource(Res.string.opensource_cat_maps)
     "dev" -> stringResource(Res.string.opensource_cat_dev)
+    "security" -> stringResource(Res.string.opensource_cat_security)
+    "ai" -> stringResource(Res.string.opensource_cat_ai)
+    "desktop" -> stringResource(Res.string.opensource_cat_desktop)
     else -> key
 }
 
@@ -258,7 +352,14 @@ private fun OpenSourceRow(app: OpenSourceApp, onClick: () -> Unit) {
                 Text(
                     text = buildString {
                         append(app.repo)
-                        if (app.stars > 0) append(" · ★ ${formatStars(app.stars)}")
+                        if (app.stars > 0) {
+                            append(" · ★ ")
+                            append(formatStars(app.stars))
+                        }
+                        if (app.language.isNotBlank()) {
+                            append(" · ")
+                            append(app.language)
+                        }
                     },
                     color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
                     style = MiuixTheme.textStyles.footnote1,

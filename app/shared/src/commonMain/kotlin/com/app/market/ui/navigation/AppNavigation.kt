@@ -340,12 +340,24 @@ fun AppNavigation(
             entry<Route.OpenSource>(swipeDismiss = swipeBackDirection) {
                 OpenSourceScreen(
                     onBack = { navigator.pop() },
-                    onOpenDetail = { navigator.push(Route.OpenSourceDetail(it)) },
+                    onOpenDetail = { app ->
+                        navigator.push(
+                            Route.OpenSourceDetail(
+                                repo = app.repo,
+                                category = app.category,
+                                stars = app.stars,
+                                name = app.name,
+                            )
+                        )
+                    },
                 )
             }
             entry<Route.OpenSourceDetail>(swipeDismiss = swipeBackDirection) { key ->
                 OpenSourceDetailScreen(
                     repo = key.repo,
+                    categoryHint = key.category,
+                    starsHint = key.stars,
+                    nameHint = key.name,
                     onBack = { navigator.pop() },
                 )
             }

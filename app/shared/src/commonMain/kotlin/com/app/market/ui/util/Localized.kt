@@ -11,10 +11,15 @@ import com.app.market.resources.error_no_release
 import com.app.market.resources.error_not_configured
 import com.app.market.resources.error_rate_limit
 import com.app.market.resources.error_unknown
+import com.app.market.resources.opensource_cat_ai
+import com.app.market.resources.opensource_cat_apps
+import com.app.market.resources.opensource_cat_desktop
 import com.app.market.resources.opensource_cat_dev
+import com.app.market.resources.opensource_cat_game
 import com.app.market.resources.opensource_cat_maps
 import com.app.market.resources.opensource_cat_media
 import com.app.market.resources.opensource_cat_reading
+import com.app.market.resources.opensource_cat_security
 import com.app.market.resources.opensource_cat_social
 import com.app.market.resources.opensource_cat_system
 import com.app.market.resources.opensource_cat_tools
@@ -41,6 +46,11 @@ fun appFailureText(code: AppFailureCode?): String = when (code) {
 /** 开源专区的分类键 -> 当前语言标签。 */
 @Composable
 fun openSourceCategoryLabel(key: String): String = when (key) {
+    "apps" -> stringResource(Res.string.opensource_cat_apps)
+    "game" -> stringResource(Res.string.opensource_cat_game)
+    "security" -> stringResource(Res.string.opensource_cat_security)
+    "ai" -> stringResource(Res.string.opensource_cat_ai)
+    "desktop" -> stringResource(Res.string.opensource_cat_desktop)
     "tools" -> stringResource(Res.string.opensource_cat_tools)
     "media" -> stringResource(Res.string.opensource_cat_media)
     "reading" -> stringResource(Res.string.opensource_cat_reading)

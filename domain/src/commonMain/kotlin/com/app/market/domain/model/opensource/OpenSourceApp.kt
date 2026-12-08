@@ -19,6 +19,8 @@ data class OpenSourceApp(
     val category: String,
     val iconUrl: String,
     val stars: Long = 0,
+    /** 主语言（GitHub 的 language 字段），用于列表副标题。 */
+    val language: String = "",
     /** 预期包名；未知时为空，下载时用 repo 生成占位键 */
     val packageName: String = "",
     val versionName: String = "",
@@ -34,6 +36,13 @@ data class OpenSourceApp(
     val downloadKey: String
         get() = packageName.ifBlank { "github." + repo.replace('/', '.') }
 }
+
+/** 分类浏览的一页结果（GitHub 搜索最多只能翻到 1000 条）。 */
+data class OpenSourceBrowsePage(
+    val items: List<OpenSourceApp>,
+    val hasMore: Boolean,
+    val total: Long = 0L,
+)
 
 /** 精选清单里的一条，运行时才会去拉最新 Release。 */
 data class OpenSourceSeed(

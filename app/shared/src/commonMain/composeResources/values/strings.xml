@@ -332,6 +332,11 @@
     <string name="opensource_title">Open Source</string>
     <string name="opensource_search_hint">Search GitHub repos, e.g. newpipe</string>
     <string name="opensource_all">All</string>
+    <string name="opensource_cat_apps">Apps</string>
+    <string name="opensource_cat_game">Games</string>
+    <string name="opensource_cat_security">Privacy</string>
+    <string name="opensource_cat_ai">AI</string>
+    <string name="opensource_cat_desktop">Desktop</string>
     <string name="opensource_cat_tools">Tools</string>
     <string name="opensource_cat_media">Media</string>
     <string name="opensource_cat_reading">Reading</string>

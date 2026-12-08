@@ -332,6 +332,11 @@
     <string name="opensource_title">开源专区</string>
     <string name="opensource_search_hint">搜 GitHub 仓库，例如 newpipe</string>
     <string name="opensource_all">全部</string>
+    <string name="opensource_cat_apps">应用</string>
+    <string name="opensource_cat_game">游戏</string>
+    <string name="opensource_cat_security">隐私</string>
+    <string name="opensource_cat_ai">AI</string>
+    <string name="opensource_cat_desktop">桌面</string>
     <string name="opensource_cat_tools">工具</string>
     <string name="opensource_cat_media">影音</string>
     <string name="opensource_cat_reading">阅读</string>
