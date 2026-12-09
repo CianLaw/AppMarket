@@ -353,14 +353,6 @@ fun MainPage(
                                 backdrop = glassBackdrop,
                                 tabsCount = tabs.size,
                                 isBlurEnabled = enableFloatingBottomBarBlur,
-                                // 手指还在拖页面时把连续进度给胶囊，让它跟着走，而不是等
-                                // currentPage 变了才跳过去。
-                                swipePosition = if (mainPagerState.pagerState.isScrollInProgress) {
-                                    mainPagerState.pagerState.currentPage +
-                                        mainPagerState.pagerState.currentPageOffsetFraction
-                                } else {
-                                    null
-                                },
                             ) {
                                 tabs.forEachIndexed { index, tab ->
                                     val label = stringResource(tab.labelRes)
