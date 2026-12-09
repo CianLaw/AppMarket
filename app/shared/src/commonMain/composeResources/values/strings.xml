@@ -395,4 +395,9 @@
     <string name="error_not_configured">Update source not set</string>
     <string name="error_unknown">Request failed</string>
     <string name="opensource_result_count">%1$d results — open one to see its latest version and download</string>
+    <string name="profile_col_updates">Updates</string>
+    <string name="profile_col_apps_count">%1$s apps</string>
+    <string name="profile_col_tasks">%1$s tasks</string>
+    <string name="profile_explore_title">Keep exploring</string>
+    <string name="profile_overview_more">All</string>
 </resources>

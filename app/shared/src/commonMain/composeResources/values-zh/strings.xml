@@ -395,4 +395,9 @@
     <string name="error_not_configured">还没设置更新源</string>
     <string name="error_unknown">请求失败</string>
     <string name="opensource_result_count">搜索结果 %1$d 个，点进去能看到最新版本与下载</string>
+    <string name="profile_col_updates">待更新</string>
+    <string name="profile_col_apps_count">%1$s 个应用</string>
+    <string name="profile_col_tasks">%1$s 个任务</string>
+    <string name="profile_explore_title">在这里，继续探索</string>
+    <string name="profile_overview_more">全部</string>
 </resources>

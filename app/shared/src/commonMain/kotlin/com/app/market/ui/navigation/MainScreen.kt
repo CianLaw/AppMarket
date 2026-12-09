@@ -129,6 +129,8 @@ fun MainPage(
     val enableFloatingBottomBar = LocalEnableFloatingBottomBar.current
     val enableFloatingBottomBarBlur = LocalEnableFloatingBottomBarBlur.current
     val updatesState by updatesViewModel.uiState.collectAsStateWithLifecycle()
+    // 「我的」页的推荐区复用应用页那份热门数据，不额外发请求
+    val todayState by todayViewModel.uiState.collectAsStateWithLifecycle()
     val appManagementSupported = uiPlatform.packageInstallationSupported
     // 底栏只剩三项：应用 / GitHub / 我的；搜索挪到最右侧的独立圆钮，更新挪进「我的」。
     val tabs = remember { listOf(MainTab.Apps, MainTab.Github, MainTab.Profile) }
@@ -222,6 +224,14 @@ fun MainPage(
 
                 MainTab.Profile -> ProfileTab(
                     updatesCount = updatesState.updates.size,
+                    updateIcons = updatesState.updates.take(2).map { it.icon },
+                    recommended = todayState.feed.items
+                        .flatMap { it.apps }
+                        .filter { it.packageName.isNotBlank() }
+                        .distinctBy { it.packageName }
+                        .take(5),
+                    onClickApp = openDetail,
+                    onNavigateSearch = { navigator.push(Route.SearchPage(keyword = "")) },
                     appManagementSupported = appManagementSupported,
                     bottomPadding = bottomPadding,
                     refreshKey = selectedPage,
