@@ -1,11 +1,8 @@
 package com.app.market.ui.component
 
-import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.scaleIn
-import androidx.compose.animation.scaleOut
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.isSystemInDarkTheme
@@ -33,6 +30,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.dropShadow
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.TransformOrigin
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.shadow.Shadow
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.unit.DpSize
@@ -48,21 +47,23 @@ import top.yukonga.miuix.kmp.blur.highlight.BloomStroke
 import top.yukonga.miuix.kmp.blur.highlight.Highlight
 import top.yukonga.miuix.kmp.blur.highlight.LightPosition
 import top.yukonga.miuix.kmp.blur.highlight.LightSource
+import kotlinx.coroutines.delay
 import top.yukonga.miuix.kmp.blur.layerBackdrop
 import top.yukonga.miuix.kmp.blur.LayerBackdrop
 import top.yukonga.miuix.kmp.blur.rememberLayerBackdrop
-import com.app.market.ui.component.liquid.lens
 import com.app.market.ui.component.liquid.vibrancy
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 /**
  * 弹窗统一材质：与底部悬浮导航栏（FloatingBottomBar）**完全同一套**液态玻璃参数 ——
- * 同一组 vibrancy / blur(4dp) / lens(24dp) / 边缘高光，同一份 surfaceContainer 40% 透明底，
- * 只把形状换成 iOS 风格的大圆角。
+ * 同一套 vibrancy / 边缘高光 / 同一份 surfaceContainer 玻璃底，
+ * 只把形状换成 iOS 风格的大圆角。区别是弹窗面积大、要压住背后正文，
+ * 所以模糊半径和底色不透明度都比底栏更重（blur 40dp、alpha 0.96），
+ * 并且不做 lens 折射（大面板上的折射会让背后的文字看起来在游动）。
  *
  * 做法不是「假装半透明」：弹窗和内容在同一个 layer 里，背后内容由 LayerBackdrop 实时采样后
  * 真正模糊 + 折射，所以视觉上和底栏是同一块玻璃。要改材质请只改这个文件里的
- * [GlassHighlight] 与 [glassSurface] 参数，别在各页面里各写一套。
+ * [GlassHighlight] 与这里 drawBackdrop 的参数，别在各页面里各写一套。
  */
 
 /** 与底栏 indicatorSpecular 同款的边缘高光（BloomStroke 双峰白光）。 */
@@ -97,6 +98,10 @@ class GlassDialogState {
     internal var onDismiss by mutableStateOf<(() -> Unit)?>(null)
     internal var insideMargin by mutableStateOf<DpSize?>(null)
 
+    /** 是否处于"展开"状态：关闭时立刻变 false，但 content 会保留到退场动画播完，
+     *  这样动画的 key 和内容的生命周期就分开了，不会出现"内容还在却直接消失"。 */
+    internal var shown by mutableStateOf(false)
+
     internal fun update(
         title: String?,
         summary: String?,
@@ -112,6 +117,7 @@ class GlassDialogState {
     }
 
     internal fun clear() {
+        shown = false
         content = null
         title = null
         summary = null
@@ -147,10 +153,20 @@ fun GlassDialog(
     val state = LocalGlassDialog.current ?: return
     val latestDismiss by rememberUpdatedState(onDismissRequest)
     SideEffect {
-        if (show) state.update(title, summary, latestDismiss, insideMargin, content)
+        if (show) {
+            state.update(title, summary, latestDismiss, insideMargin, content)
+            state.shown = true
+        }
     }
+    // 关闭时不要立刻清空内容：退场动画要 200ms 左右才走完，
+    // 提前清空会让弹窗先变成一块空玻璃再消失（这就是之前"闪一下"的原因）。
+    val latestShow by rememberUpdatedState(show)
     LaunchedEffect(show) {
-        if (!show) state.clear()
+        if (!show) {
+            state.shown = false
+            delay(220)
+            if (!latestShow) state.clear()
+        }
     }
 }
 
@@ -168,7 +184,9 @@ fun GlassDialogHost(
     val visible = content != null
     val isDark = isSystemInDarkTheme()
     val shape = remember { RoundedCornerShape(GlassDialogCorner) }
-    val containerColor = MiuixTheme.colorScheme.surfaceContainer.copy(alpha = 0.4f)
+    // iOS 弹窗是"厚材质"：比底栏更实、更糊，否则背后文字会清楚地穿过去。
+    val containerColor = MiuixTheme.colorScheme.surfaceContainer.copy(alpha = if (isDark) 0.95f else 0.96f)
+    val scrimAlpha = if (isDark) 0.34f else 0.18f
     val backState = rememberNavigationEventState(NavigationEventInfo.None)
 
     NavigationBackHandler(
@@ -177,80 +195,100 @@ fun GlassDialogHost(
         onBackCompleted = { state.requestDismiss() },
     )
 
-    AnimatedVisibility(
-        visible = visible,
-        modifier = modifier.fillMaxSize(),
-        enter = fadeIn(tween(160)) + scaleIn(initialScale = 0.94f, animationSpec = tween(200)),
-        exit = fadeOut(tween(120)) + scaleOut(targetScale = 0.97f, animationSpec = tween(120)),
+    // 入场/退场只用一个进度值：
+    // 遮罩只淡入淡出（不缩放），弹窗本体在最终位置上做一点 spring 放大，
+    // 这样背后内容的模糊采样不会被整体重投影，也就不会出现"重影/错位"。
+    val appear = remember { Animatable(0f) }
+    val fade = remember { Animatable(0f) }
+    val isShown = state.shown
+    LaunchedEffect(isShown) {
+        if (isShown) {
+            // 透明度走 tween（约 180ms 淡入），缩放走 spring（约 200ms 弹出），
+            // 两条曲线分开，开合都不会"啪"地一下变实。
+            fade.snapTo(0f)
+            fade.animateTo(1f, tween(180))
+            appear.snapTo(0f)
+            appear.animateTo(1f, spring(dampingRatio = 0.9f, stiffness = 500f))
+        } else {
+            fade.animateTo(0f, tween(130))
+            appear.animateTo(0f, tween(140))
+        }
+    }
+
+    if (!visible) return
+
+    Box(
+        modifier = modifier
+            .fillMaxSize()
+            .background(Color.Black.copy(alpha = scrimAlpha * fade.value))
+            .pointerInput(Unit) {
+                detectTapGestures(onTap = { state.requestDismiss() })
+            },
+        contentAlignment = Alignment.Center,
     ) {
         Box(
             modifier = Modifier
-                .fillMaxSize()
-                .background(Color.Black.copy(alpha = if (isDark) 0.42f else 0.26f))
-                .pointerInput(Unit) {
-                    detectTapGestures(onTap = { state.requestDismiss() })
-                },
-            contentAlignment = Alignment.Center,
-        ) {
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth(0.88f)
-                    .widthIn(max = 380.dp)
-                    .dropShadow(
-                        shape = shape,
-                        shadow = Shadow(
-                            radius = 24.dp,
-                            color = Color.Black,
-                            alpha = if (isDark) 0.35f else 0.15f,
-                        ),
-                    )
-                    .drawBackdrop(
-                        backdrop = backdrop,
-                        shape = { shape },
-                        effects = {
-                            padding = 60.dp.toPx()
-                            vibrancy()
-                            blur(4.dp.toPx(), 4.dp.toPx())
-                            lens(
-                                refractionHeight = 24.dp.toPx(),
-                                refractionAmount = 24.dp.toPx(),
-                            )
-                        },
-                        highlight = { GlassHighlight.copy(alpha = 0.75f) },
-                        onDrawSurface = { drawRect(containerColor) },
-                    )
-                    .pointerInput(Unit) { detectTapGestures(onTap = {}) },
-            ) {
-                Column(
-                    modifier = Modifier
-                        .heightIn(max = 560.dp)
-                        .padding(
-                            horizontal = state.insideMargin?.width ?: 20.dp,
-                            vertical = state.insideMargin?.height ?: 18.dp,
-                        ),
-                ) {
-                    state.title?.takeIf { it.isNotBlank() }?.let { title ->
-                        Text(
-                            text = title,
-                            color = MiuixTheme.colorScheme.onSurface,
-                            style = MiuixTheme.textStyles.title3,
-                        )
-                    }
-                    if (state.title != null && state.summary != null) {
-                        Box(modifier = Modifier.heightIn(min = 4.dp))
-                    }
-                    state.summary?.takeIf { it.isNotBlank() }?.let { summary ->
-                        Text(
-                            text = summary,
-                            color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-                            style = MiuixTheme.textStyles.body2,
-                        )
-                    }
-                    if (state.title != null || state.summary != null) {
-                        Box(modifier = Modifier.heightIn(min = 12.dp))
-                    }
-                    content?.invoke(this)
+                .fillMaxWidth(0.88f)
+                .widthIn(max = 380.dp)
+                .graphicsLayer {
+                    val p = appear.value
+                    scaleX = 0.94f + 0.06f * p
+                    scaleY = scaleX
+                    alpha = fade.value.coerceIn(0f, 1f)
+                    transformOrigin = TransformOrigin(0.5f, 0.5f)
                 }
+                .dropShadow(
+                    shape = shape,
+                    shadow = Shadow(
+                        radius = 24.dp,
+                        color = Color.Black,
+                        alpha = if (isDark) 0.35f else 0.15f,
+                    ),
+                )
+                .drawBackdrop(
+                    backdrop = backdrop,
+                    shape = { shape },
+                    effects = {
+                        padding = 72.dp.toPx()
+                        vibrancy()
+                        // 弹窗面积大，模糊要够重才能压住背后正文；lens 去掉，
+                        // 大面板上的折射会让背后的字看起来"游动"，很脏。
+                        blur(40.dp.toPx(), 40.dp.toPx())
+                    },
+                    highlight = { GlassHighlight.copy(alpha = 0.75f) },
+                    onDrawSurface = { drawRect(containerColor) },
+                )
+                .pointerInput(Unit) { detectTapGestures(onTap = {}) },
+        ) {
+            Column(
+                modifier = Modifier
+                    .heightIn(max = 560.dp)
+                    .padding(
+                        horizontal = state.insideMargin?.width ?: 20.dp,
+                        vertical = state.insideMargin?.height ?: 18.dp,
+                    ),
+            ) {
+                state.title?.takeIf { it.isNotBlank() }?.let { title ->
+                    Text(
+                        text = title,
+                        color = MiuixTheme.colorScheme.onSurface,
+                        style = MiuixTheme.textStyles.title3,
+                    )
+                }
+                if (state.title != null && state.summary != null) {
+                    Box(modifier = Modifier.heightIn(min = 4.dp))
+                }
+                state.summary?.takeIf { it.isNotBlank() }?.let { summary ->
+                    Text(
+                        text = summary,
+                        color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                        style = MiuixTheme.textStyles.body2,
+                    )
+                }
+                if (state.title != null || state.summary != null) {
+                    Box(modifier = Modifier.heightIn(min = 12.dp))
+                }
+                content?.invoke(this)
             }
         }
     }
