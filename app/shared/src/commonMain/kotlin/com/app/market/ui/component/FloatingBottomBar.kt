@@ -94,7 +94,7 @@ import kotlin.math.sin
 
 val LocalFloatingBottomBarTabScale = staticCompositionLocalOf { { 1f } }
 
-private val indicatorSpecular = Highlight(
+internal val indicatorSpecular = Highlight(
     width = 1.dp,
     alpha = 1f,
     style = BloomStroke(
@@ -137,7 +137,7 @@ private fun rememberQuantizedGravityAngle(): State<Float> {
 }
 
 @Composable
-private fun rememberGravityRotatedHighlight(base: Highlight, extraDegrees: Float = 0f): State<Highlight> {
+internal fun rememberGravityRotatedHighlight(base: Highlight, extraDegrees: Float = 0f): State<Highlight> {
     val gravityAngle = rememberQuantizedGravityAngle()
     return remember(gravityAngle, base, extraDegrees) {
         derivedStateOf {

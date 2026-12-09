@@ -379,6 +379,7 @@ fun MainPage(
                             Spacer(Modifier.width(10.dp))
                             SearchCircleButton(
                                 backdrop = glassBackdrop,
+                                isBlurEnabled = enableFloatingBottomBarBlur,
                                 onClick = { navigator.push(Route.SearchPage(keyword = "")) },
                             )
                         }
