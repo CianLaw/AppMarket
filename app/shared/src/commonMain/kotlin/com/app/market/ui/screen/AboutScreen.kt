@@ -53,7 +53,7 @@ import com.app.market.resources.about_open_source_licenses
 import com.app.market.resources.about_title
 import com.app.market.resources.app_name
 import com.app.market.resources.back
-import com.app.market.resources.ic_launcher
+import com.app.market.resources.app_icon
 import com.app.market.ui.component.SectionTitle
 import com.app.market.ui.component.blur.BlurredBar
 import com.app.market.ui.component.blur.ColorBlendToken
@@ -243,7 +243,7 @@ private fun AboutContent(
                 ) {
                     Image(
                         modifier = Modifier.size(88.dp),
-                        painter = painterResource(Res.drawable.ic_launcher),
+                        painter = painterResource(Res.drawable.app_icon),
                         contentDescription = "icon",
                     )
                 }
