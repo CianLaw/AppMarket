@@ -94,6 +94,7 @@ import top.yukonga.miuix.kmp.theme.MiuixTheme
 import top.yukonga.miuix.kmp.utils.overScrollVertical
 import top.yukonga.miuix.kmp.utils.scrollEndHaptic
 import kotlin.math.roundToInt
+import com.app.market.ui.component.edgeFade
 
 @OptIn(ExperimentalFoundationApi::class, ExperimentalLayoutApi::class)
 @Composable
@@ -300,7 +301,8 @@ private fun SearchResultsList(
             .fillMaxSize()
             .scrollEndHaptic()
             .overScrollVertical()
-            .nestedScroll(scrollBehavior.nestedScrollConnection),
+            .nestedScroll(scrollBehavior.nestedScrollConnection)
+            .edgeFade(MiuixTheme.colorScheme.surface, top = 4.dp, bottom = 26.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
         contentPadding = contentPadding,
     ) {

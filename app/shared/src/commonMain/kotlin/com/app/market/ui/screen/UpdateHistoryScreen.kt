@@ -151,6 +151,7 @@ fun UpdateHistoryScreen(
                     key = { _, e -> "${e.packageName}:${e.installedAt}" },
                 ) { index, entry ->
                     CardSegmentContainer(
+                flat = true,
                         isFirst = index == 0,
                         isLast = index == group.entries.lastIndex,
                         modifier = Modifier.animateItem(placementSpec = null),

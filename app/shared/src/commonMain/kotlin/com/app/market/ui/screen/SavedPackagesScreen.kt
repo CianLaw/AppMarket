@@ -115,6 +115,7 @@ fun SavedPackagesScreen(
                 key = { _, pkg -> pkg.id },
             ) { index, pkg ->
                 CardSegmentContainer(
+                flat = true,
                     isFirst = index == 0,
                     isLast = index == state.packages.lastIndex,
                     modifier = Modifier.animateItem(placementSpec = null),

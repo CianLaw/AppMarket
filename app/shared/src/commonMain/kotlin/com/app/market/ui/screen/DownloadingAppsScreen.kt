@@ -91,6 +91,7 @@ fun DownloadingAppsScreen(
             } else {
                 itemsIndexed(entries, key = { _, state -> state.packageName }) { index, state ->
                     CardSegmentContainer(
+                flat = true,
                         isFirst = index == 0,
                         isLast = index == entries.lastIndex,
                         modifier = Modifier.animateItem(placementSpec = null),

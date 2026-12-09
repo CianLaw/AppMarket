@@ -80,6 +80,7 @@ import top.yukonga.miuix.kmp.icon.extended.Store
 import top.yukonga.miuix.kmp.icon.extended.Tune
 import top.yukonga.miuix.kmp.icon.extended.Home
 import top.yukonga.miuix.kmp.theme.MiuixTheme
+import com.app.market.ui.component.edgeFade
 
 /**
  * 「应用」页签：商店式的分类入口 + 金米奖精选 + 热门应用。
@@ -162,7 +163,8 @@ fun AppsTab(
             modifier = Modifier
                 .fillMaxSize()
                 .background(MiuixTheme.colorScheme.surface)
-                .then(backdropModifier),
+                .then(backdropModifier)
+                .edgeFade(MiuixTheme.colorScheme.surface, top = 6.dp, bottom = 26.dp),
             contentPadding = PaddingValues(
                 top = topPadding + PageVerticalPadding,
                 bottom = bottomPadding + PageVerticalPadding,
@@ -212,7 +214,6 @@ fun AppsTab(
                 items(items = popular, key = { "popular-${it.packageName}" }) { app ->
                     PopularAppRow(
                         app = app,
-                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp),
                         onClick = { onClickApp(app) },
                     )
                 }
@@ -367,13 +368,14 @@ private fun PopularAppRow(
     modifier: Modifier = Modifier,
     onClick: () -> Unit,
 ) {
-    Card(
-        modifier = modifier.fillMaxWidth(),
-        cornerRadius = 16.dp,
-        insideMargin = PaddingValues(10.dp),
-        onClick = onClick,
+    Row(
+        modifier = modifier
+            .fillMaxWidth()
+            .clickable(onClick = onClick)
+            .padding(horizontal = 16.dp, vertical = 10.dp),
+        verticalAlignment = Alignment.CenterVertically,
     ) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
+        run {
             AppIcon(
                 url = app.icon,
                 contentDescription = app.displayName,

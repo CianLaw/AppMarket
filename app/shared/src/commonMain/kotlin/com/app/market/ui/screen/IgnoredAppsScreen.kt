@@ -122,6 +122,7 @@ private fun LazyListScope.ignoredSection(
     } else {
         itemsIndexed(entries, key = { _, entry -> "$title:${entry.packageName}" }) { index, entry ->
             CardSegmentContainer(
+                flat = true,
                 isFirst = index == 0,
                 isLast = index == entries.lastIndex,
                 modifier = Modifier.animateItem(placementSpec = null),

@@ -120,6 +120,7 @@ import top.yukonga.miuix.kmp.theme.MiuixTheme
 import top.yukonga.miuix.kmp.utils.overScrollVertical
 import top.yukonga.miuix.kmp.utils.scrollEndHaptic
 import com.app.market.ui.component.GlassDialog
+import com.app.market.ui.component.edgeFade
 
 /**
  * 「我的」页：账号卡 + 本地应用管理入口 + 更多。
@@ -224,7 +225,8 @@ fun ProfileTab(
                 .then(backdropModifier)
                 .scrollEndHaptic()
                 .overScrollVertical()
-                .nestedScroll(scrollBehavior.nestedScrollConnection),
+                .nestedScroll(scrollBehavior.nestedScrollConnection)
+                .edgeFade(MiuixTheme.colorScheme.surface, top = 6.dp, bottom = 26.dp),
             contentPadding = PaddingValues(
                 top = topPadding + PageVerticalPadding,
                 bottom = bottomPadding + PageVerticalPadding,
@@ -243,7 +245,7 @@ fun ProfileTab(
 
             item(key = "apps_title") { SectionTitle(text = stringResource(Res.string.profile_section_my_apps)) }
             item(key = "apps") {
-                Card(modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp)) {
+                Column(modifier = Modifier.fillMaxWidth()) {
                     ArrowPreference(
                         title = stringResource(Res.string.profile_my_downloads),
                         summary = stringResource(Res.string.profile_my_downloads_summary),
@@ -286,7 +288,7 @@ fun ProfileTab(
 
             item(key = "opensource_title") { SectionTitle(text = stringResource(Res.string.profile_discover)) }
             item(key = "opensource") {
-                Card(modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp)) {
+                Column(modifier = Modifier.fillMaxWidth()) {
                     ArrowPreference(
                         title = stringResource(Res.string.opensource_title),
                         summary = stringResource(Res.string.profile_open_source_summary),
@@ -297,7 +299,7 @@ fun ProfileTab(
 
             item(key = "more_title") { SectionTitle(text = stringResource(Res.string.profile_section_more)) }
             item(key = "more") {
-                Card(modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp)) {
+                Column(modifier = Modifier.fillMaxWidth()) {
                     ArrowPreference(
                         title = stringResource(Res.string.profile_check_update),
                         summary = checkSummary,
@@ -440,13 +442,13 @@ private fun AccountCard(
     onLogin: () -> Unit,
     onLogout: () -> Unit,
 ) {
-    Card(
+    Row(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = 12.dp),
-        insideMargin = PaddingValues(16.dp),
+            .padding(horizontal = 16.dp, vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
     ) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
+        run {
             Avatar(account)
             Spacer(Modifier.width(12.dp))
             Column(modifier = Modifier.weight(1f)) {

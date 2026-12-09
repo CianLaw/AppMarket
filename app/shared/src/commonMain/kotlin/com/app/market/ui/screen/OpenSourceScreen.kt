@@ -78,6 +78,7 @@ import top.yukonga.miuix.kmp.basic.Scaffold
 import top.yukonga.miuix.kmp.basic.SmallTopAppBar
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.theme.MiuixTheme
+import com.app.market.ui.component.edgeFade
 
 /**
  * 开源专区：GitHub 仓库浏览。
@@ -205,7 +206,9 @@ fun OpenSourceScreen(
     ) { innerPadding ->
         LazyColumn(
             state = listState,
-            modifier = Modifier.fillMaxSize(),
+            modifier = Modifier
+                .fillMaxSize()
+                .edgeFade(MiuixTheme.colorScheme.surface, top = 6.dp, bottom = 26.dp),
             contentPadding = PaddingValues(
                 top = innerPadding.calculateTopPadding(),
                 bottom = innerPadding.calculateBottomPadding() + 24.dp,
@@ -316,14 +319,14 @@ private fun categoryLabel(key: String): String = when (key) {
 
 @Composable
 private fun OpenSourceRow(app: OpenSourceApp, onClick: () -> Unit) {
-    Card(
+    Row(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = 12.dp)
-            .clickable(onClick = onClick),
-        insideMargin = PaddingValues(14.dp),
+            .clickable(onClick = onClick)
+            .padding(horizontal = 16.dp, vertical = 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
     ) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
+        run {
             AppAsyncImage(
                 url = app.iconUrl,
                 contentDescription = null,

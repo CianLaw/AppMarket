@@ -91,6 +91,7 @@ import top.yukonga.miuix.kmp.icon.extended.Back
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import top.yukonga.miuix.kmp.utils.overScrollVertical
 import top.yukonga.miuix.kmp.utils.scrollEndHaptic
+import com.app.market.ui.component.edgeFade
 
 @Composable
 fun UpdatesTab(
@@ -184,19 +185,16 @@ private fun UpdatesCardList(
     }
     LazyColumn(
         state = listState,
-        modifier = modifier,
+        modifier = modifier.edgeFade(MiuixTheme.colorScheme.surface, top = 4.dp, bottom = 26.dp),
         verticalArrangement = Arrangement.spacedBy(0.dp),
         contentPadding = listPadding,
     ) {
         item(key = "summary") {
-            Card(
-                modifier = Modifier
-                    .padding(bottom = 20.dp)
-                    .fillMaxWidth(),
-                insideMargin = PaddingValues(16.dp),
-            ) {
+            Box(modifier = Modifier.padding(bottom = 8.dp).fillMaxWidth()) {
                 Row(
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp, vertical = 8.dp),
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
@@ -236,6 +234,7 @@ private fun UpdatesCardList(
                 isLast = index == updates.lastIndex,
                 modifier = Modifier.animateItem(placementSpec = null),
                 horizontalPadding = 0.dp,
+                flat = true,
             ) {
                 UpdateItemRow(
                     app = app,

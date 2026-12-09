@@ -29,15 +29,17 @@ fun CardSegmentContainer(
     isLast: Boolean,
     modifier: Modifier = Modifier,
     horizontalPadding: Dp = 12.dp,
+    /** 无底色模式：只保留分段的留白，不画卡片面。 */
+    flat: Boolean = false,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val colors = CardDefaults.defaultColors()
     val topCorner = if (isFirst) CardDefaults.CornerRadius else 0.dp
     val bottomCorner = if (isLast) CardDefaults.CornerRadius else 0.dp
-    val surfaceModifier = if (topCorner == 0.dp && bottomCorner == 0.dp) {
-        Modifier.background(colors.color)
-    } else {
-        Modifier.squircleSurface(colors.color, topCorner, topCorner, bottomCorner, bottomCorner)
+    val surfaceModifier = when {
+        flat -> Modifier
+        topCorner == 0.dp && bottomCorner == 0.dp -> Modifier.background(colors.color)
+        else -> Modifier.squircleSurface(colors.color, topCorner, topCorner, bottomCorner, bottomCorner)
     }
     CompositionLocalProvider(LocalContentColor provides colors.contentColor) {
         Column(

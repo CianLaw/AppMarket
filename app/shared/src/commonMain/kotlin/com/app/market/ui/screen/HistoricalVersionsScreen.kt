@@ -146,6 +146,7 @@ fun HistoricalVersionsScreen(
                     DownloadTaskKey(version.packageName, version.versionCode)
                 ]
                 CardSegmentContainer(
+                flat = true,
                     isFirst = index == 0,
                     isLast = index == state.items.lastIndex,
                 ) {

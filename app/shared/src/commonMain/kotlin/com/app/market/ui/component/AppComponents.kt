@@ -482,13 +482,15 @@ fun AppRow(
             content()
         }
     } else {
-        Card(
-            modifier = modifier.fillMaxWidth(),
-            onClick = onOpenDetail,
-            onLongPress = onRowLongPress,
-            showIndication = true,
-            holdDownState = showMenu.value,
-            insideMargin = PaddingValues(all = 13.dp),
+        // 极简：不再套卡片，行与行之间只靠留白分隔
+        Column(
+            modifier = modifier
+                .fillMaxWidth()
+                .combinedClickable(
+                    onClick = onOpenDetail,
+                    onLongClick = onRowLongPress,
+                )
+                .padding(horizontal = 16.dp, vertical = 12.dp),
         ) {
             content()
         }

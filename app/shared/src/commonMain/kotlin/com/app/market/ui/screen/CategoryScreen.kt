@@ -40,6 +40,7 @@ import top.yukonga.miuix.kmp.basic.Scaffold
 import top.yukonga.miuix.kmp.basic.SmallTopAppBar
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.theme.MiuixTheme
+import com.app.market.ui.component.edgeFade
 
 /**
  * 分类浏览页：用商店搜索接口按分类关键词取列表，列表行与搜索页完全同款（含下载/更新/打开）。
@@ -92,7 +93,9 @@ fun CategoryScreen(
     ) { innerPadding ->
         LazyColumn(
             state = listState,
-            modifier = Modifier.fillMaxSize(),
+            modifier = Modifier
+                .fillMaxSize()
+                .edgeFade(MiuixTheme.colorScheme.surface, top = 4.dp, bottom = 26.dp),
             contentPadding = PaddingValues(
                 top = innerPadding.calculateTopPadding() + 8.dp,
                 bottom = innerPadding.calculateBottomPadding() + PageVerticalPadding,
