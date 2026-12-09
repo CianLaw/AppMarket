@@ -61,6 +61,7 @@ import com.app.market.resources.opensource_searching
 import com.app.market.resources.opensource_title
 import com.app.market.resources.search_button
 import com.app.market.ui.component.AppAsyncImage
+import com.app.market.ui.component.RepoAvatar
 import com.app.market.ui.component.AppButton
 import com.app.market.ui.component.CircleBackButton
 import com.app.market.ui.util.appFailureText
@@ -327,12 +328,13 @@ private fun OpenSourceRow(app: OpenSourceApp, onClick: () -> Unit) {
         verticalAlignment = Alignment.CenterVertically,
     ) {
         run {
-            AppAsyncImage(
+            // 头像是 GitHub 上的 owner 头像，国内不一定拉得到；
+            // 拉不到时底下垫的是首字母色块，不会出现空白格子。
+            RepoAvatar(
+                repo = app.repo,
+                name = app.name,
                 url = app.iconUrl,
-                contentDescription = null,
-                modifier = Modifier
-                    .size(46.dp)
-                    .clip(RoundedCornerShape(12.dp)),
+                size = 46.dp,
             )
             Spacer(Modifier.width(12.dp))
             Column(Modifier.weight(1f)) {

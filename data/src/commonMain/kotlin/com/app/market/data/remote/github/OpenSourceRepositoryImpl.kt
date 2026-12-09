@@ -234,7 +234,7 @@ internal class OpenSourceRepositoryImpl(
                 summary = seed?.summary ?: obj.str("description").orEmpty(),
                 summaryEn = seed?.summaryEn.orEmpty(),
                 category = category.ifBlank { seed?.category ?: guessCategory(obj.str("language").orEmpty(), fullName) },
-                iconUrl = ownerAvatar(fullName),
+                iconUrl = ownerAvatarOf(obj, fullName),
                 stars = obj["stargazers_count"]?.let { (it as? JsonPrimitive)?.longOrNull } ?: 0L,
                 language = obj.str("language").orEmpty(),
                 packageName = seed?.packageName.orEmpty(),
@@ -284,6 +284,17 @@ internal class OpenSourceRepositoryImpl(
     private fun ownerAvatar(repo: String): String {
         val owner = repo.substringBefore('/')
         return "https://github.com/$owner.png?size=200"
+    }
+
+    /**
+     * 搜索结果本身就带 `owner.avatar_url`（avatars.githubusercontent.com 的 CDN 地址），
+     * 比我们自己拼的 github.com/<owner>.png 少一次跳转，也更容易拉下来。
+     * 拿不到再退回拼地址。
+     */
+    private fun ownerAvatarOf(obj: JsonObject, repo: String): String {
+        val owner = obj["owner"] as? JsonObject
+        val avatar = owner?.str("avatar_url").orEmpty()
+        return avatar.ifBlank { ownerAvatar(repo) }
     }
 
     private fun io.ktor.client.request.HttpRequestBuilder.githubHeaders() {

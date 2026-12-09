@@ -52,6 +52,7 @@ import com.app.market.resources.opensource_started_toast
 import com.app.market.resources.opensource_stars
 import com.app.market.resources.opensource_version
 import com.app.market.ui.component.AppAsyncImage
+import com.app.market.ui.component.RepoAvatar
 import com.app.market.ui.component.AppButton
 import com.app.market.ui.component.CircleBackButton
 import com.app.market.ui.util.appFailureText
@@ -133,12 +134,12 @@ fun OpenSourceDetailScreen(
             ) {
                 Column {
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        AppAsyncImage(
+                        RepoAvatar(
+                            repo = app?.repo ?: repo,
+                            name = app?.name ?: nameHint,
                             url = app?.iconUrl.orEmpty(),
-                            contentDescription = null,
-                            modifier = Modifier
-                                .size(56.dp)
-                                .clip(RoundedCornerShape(14.dp)),
+                            size = 56.dp,
+                            corner = 14.dp,
                         )
                         Spacer(Modifier.width(14.dp))
                         Column(Modifier.weight(1f)) {
