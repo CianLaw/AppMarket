@@ -209,6 +209,11 @@ fun FloatingBottomBar(
     tabsCount: Int,
     modifier: Modifier = Modifier,
     isBlurEnabled: Boolean = true,
+    /**
+     * 翻页手势进行中的连续位置（如 `currentPage + currentPageOffsetFraction`）。
+     * 非空时胶囊直接钉在这个值上，做到跟手；为空时回到按 [selectedIndex] 的动画。
+     */
+    swipePosition: Float? = null,
     content: @Composable RowScope.() -> Unit,
 ) {
     val isDark = isSystemInDarkTheme()
@@ -285,9 +290,21 @@ fun FloatingBottomBar(
     LaunchedEffect(selectedIndex) {
         if (currentIndex != selectedIndex) {
             currentIndex = selectedIndex
-            dampedDragAnimation.animateToValue(selectedIndex.toFloat())
+            // 手势还在进行时别抢，位置由 swipePosition 每帧钉住；
+            // 松手后再让动画收尾，否则胶囊会先被动画拉走再被手势拽回来。
+            if (swipePosition == null) dampedDragAnimation.animateToValue(selectedIndex.toFloat())
         }
     }
+
+    // 手势结束的那一帧，把动画值直接对齐到当前页，避免从旧位置往回弹一下。
+    // 只依赖「是否在拖」这个布尔，避免每帧都重启一次 effect。
+    val isSwiping = swipePosition != null
+    LaunchedEffect(isSwiping) {
+        if (!isSwiping) dampedDragAnimation.snapToValue(selectedIndex.toFloat())
+    }
+
+    // 胶囊和高光的横向位置统一取这里：手势中就是手指的连续进度，否则是动画值。
+    val indicatorValue = swipePosition ?: dampedDragAnimation.value
 
     val interactiveHighlight = remember(animationScope, isLtr, dampedDragAnimation) {
         InteractiveHighlight(
@@ -295,9 +312,9 @@ fun FloatingBottomBar(
             position = { size, _ ->
                 Offset(
                     x = if (isLtr) {
-                        (dampedDragAnimation.value + 0.5f) * tabWidthPx + panelOffset
+                        (indicatorValue + 0.5f) * tabWidthPx + panelOffset
                     } else {
-                        size.width - (dampedDragAnimation.value + 0.5f) * tabWidthPx + panelOffset
+                        size.width - (indicatorValue + 0.5f) * tabWidthPx + panelOffset
                     },
                     y = size.height / 2f,
                 )
@@ -401,7 +418,7 @@ fun FloatingBottomBar(
                     modifier = Modifier
                         .padding(horizontal = 4.dp)
                         .graphicsLayer {
-                            val progressOffset = dampedDragAnimation.value * tabWidthPx
+                            val progressOffset = indicatorValue * tabWidthPx
                             translationX = if (isLtr) progressOffset + panelOffset else -progressOffset + panelOffset
                         }
                         .drawBackdrop(
@@ -448,7 +465,7 @@ fun FloatingBottomBar(
                     modifier = Modifier
                         .padding(horizontal = 4.dp)
                         .graphicsLayer {
-                            val progressOffset = dampedDragAnimation.value * tabWidthPx
+                            val progressOffset = indicatorValue * tabWidthPx
                             translationX = if (isLtr) progressOffset + panelOffset else -progressOffset + panelOffset
                         }
                         .then(dampedDragAnimation.modifier)
@@ -466,7 +483,7 @@ fun FloatingBottomBar(
                                 .requiredWidth(with(density) { (totalWidthPx - 8.dp.toPx()).toDp() })
                                 .height(56.dp)
                                 .graphicsLayer {
-                                    val progressOffset = dampedDragAnimation.value * tabWidthPx
+                                    val progressOffset = indicatorValue * tabWidthPx
                                     translationX = if (isLtr) -progressOffset else progressOffset
                                 },
                             verticalAlignment = Alignment.CenterVertically,

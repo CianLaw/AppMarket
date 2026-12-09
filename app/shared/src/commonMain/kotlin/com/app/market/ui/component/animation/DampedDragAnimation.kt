@@ -111,6 +111,13 @@ internal class DampedDragAnimation(
         }
     }
 
+    /** 直接把当前值钉到某处，不走动画——底部胶囊跟随翻页手势时用。 */
+    fun snapToValue(value: Float) {
+        animationScope.launch(start = CoroutineStart.UNDISPATCHED) {
+            valueAnimation.snapTo(value.coerceIn(valueRange))
+        }
+    }
+
     fun updateValue(value: Float) {
         val target = value.coerceIn(valueRange)
         animationScope.launch { valueAnimation.animateTo(target, valueAnimationSpec) { updateVelocity() } }
