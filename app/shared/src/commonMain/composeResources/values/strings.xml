@@ -241,6 +241,8 @@
     <string name="app_version">Version</string>
     <string name="app_update_time">Updated</string>
     <string name="app_size">Size</string>
+    <string name="spec_install_size">Install size</string>
+    <string name="spec_source">Source</string>
     <string name="package_name">Package name</string>
 
     <!-- Ignored apps -->
@@ -380,6 +382,7 @@
     <string name="profile_update_try_again">please try again</string>
     <string name="profile_signed_in_as">Signed in: %1$s</string>
     <string name="profile_sign_in_failed">Sign-in failed</string>
+    <string name="smart_brief_title">Smart summary</string>
     <string name="brief_what">What it is</string>
     <string name="brief_who">Who it's for</string>
     <string name="brief_watch">Watch out</string>

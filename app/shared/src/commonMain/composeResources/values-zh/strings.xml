@@ -241,6 +241,8 @@
     <string name="app_version">版本</string>
     <string name="app_update_time">更新时间</string>
     <string name="app_size">大小</string>
+    <string name="spec_install_size">安装包大小</string>
+    <string name="spec_source">来源</string>
     <string name="package_name">包名</string>
 
     <!-- Ignored apps -->
@@ -380,6 +382,7 @@
     <string name="profile_update_try_again">请重试</string>
     <string name="profile_signed_in_as">已登录：%1$s</string>
     <string name="profile_sign_in_failed">登录失败</string>
+    <string name="smart_brief_title">智能摘要</string>
     <string name="brief_what">是什么</string>
     <string name="brief_who">适合谁</string>
     <string name="brief_watch">注意</string>

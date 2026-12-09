@@ -110,6 +110,8 @@ import com.app.market.resources.age_rating
 import com.app.market.resources.app_detail
 import com.app.market.resources.app_info
 import com.app.market.resources.app_size
+import com.app.market.resources.spec_install_size
+import com.app.market.resources.spec_source
 import com.app.market.resources.app_update_time
 import com.app.market.resources.app_version
 import com.app.market.resources.cancel_download
@@ -155,10 +157,12 @@ import com.app.market.ui.component.AppButton
 import com.app.market.ui.component.AppIcon
 import com.app.market.ui.component.AppVideoViewer
 import com.app.market.ui.component.CollapsibleMarketScaffold
+import com.app.market.ui.component.CollapsibleSection
 import com.app.market.ui.component.LoadingBox
 import com.app.market.ui.component.PageVerticalPadding
 import com.app.market.ui.component.RelatedAppsCard
 import com.app.market.ui.component.SmartBriefCard
+import com.app.market.ui.util.appSourceLabel
 import com.app.market.ui.model.AppActionKind
 import com.app.market.ui.model.actionKind
 import com.app.market.ui.util.LocalStripAppNameSubtitle
@@ -194,6 +198,7 @@ import top.yukonga.miuix.kmp.basic.ScrollBehavior
 import top.yukonga.miuix.kmp.basic.SmallTitle
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.icon.MiuixIcons
+import top.yukonga.miuix.kmp.icon.extended.Info
 import top.yukonga.miuix.kmp.icon.extended.More
 import top.yukonga.miuix.kmp.icon.extended.Play
 import top.yukonga.miuix.kmp.overlay.OverlayListPopup
@@ -618,6 +623,8 @@ private fun AppDetailContent(
     val appSizeLabel = stringResource(Res.string.app_size)
     val versionLabel = stringResource(Res.string.app_version)
     val updateTimeLabel = stringResource(Res.string.app_update_time)
+    val specSizeLabel = stringResource(Res.string.spec_install_size)
+    val specSourceLabel = stringResource(Res.string.spec_source)
     val introduction = current.introduction.ifBlank { current.brief }
     // 离线规则生成，进入页面即有，不需要点开才计算
     val smartBrief = rememberSmartBrief(current)
@@ -640,23 +647,22 @@ private fun AppDetailContent(
         contentPadding = contentPadding,
         verticalArrangement = Arrangement.spacedBy(20.dp),
     ) {
-        item(key = "stats") {
-            AppDetailStatsRow(
-                rating = formatRating(current.app.ratingScore),
-                reviews = commentsLabel,
-                downloads = current.downloadCount
-                    .takeUnless { current.app.source == AppSource.SAMSUNG }
-                    ?.let { formatCount(it).ifBlank { "0" } },
-                downloadsLabel = downloadCountLabel,
-                appSize = formatSize(current.app.apkSize).ifBlank { "--" },
-                appSizeLabel = appSizeLabel,
-                ageClassification = current.ageClassification,
-                ageLabel = ageLabel,
-                onReviewsClick = if (current.comments.isNotEmpty()) {
-                    { showCommentsSheet = true }
-                } else {
-                    null
-                },
+        item(key = "spec") {
+            val updated = if (current.updateTime > 0L) {
+                val date = localDateOf(current.updateTime)
+                "${date.year}.${date.month.number.toString().padStart(2, '0')}.${date.day.toString().padStart(2, '0')}"
+            } else {
+                "--"
+            }
+            DetailSpecBar(
+                version = current.app.versionName.ifBlank { "--" },
+                versionLabel = versionLabel,
+                size = formatSize(current.app.apkSize).ifBlank { "--" },
+                sizeLabel = specSizeLabel,
+                updated = updated,
+                updatedLabel = updateTimeLabel,
+                source = appSourceLabel(current.app.source),
+                sourceLabel = specSourceLabel,
             )
         }
 
@@ -690,61 +696,45 @@ private fun AppDetailContent(
         }
 
         item(key = "appinfo") {
-            DetailSection(
+            CollapsibleSection(
                 title = appInfoTitle,
+                icon = MiuixIcons.Info,
+                expanded = appInfoExpanded,
+                onToggle = { appInfoExpanded = !appInfoExpanded },
             ) {
-                Card(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 12.dp),
-                    cornerRadius = 16.dp,
-                    insideMargin = PaddingValues(16.dp),
-                ) {
-                    Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
-                        InfoLine(packageNameLabel, current.app.packageName)
-                        InfoLine(versionLabel, current.app.versionName)
-                        if (current.updateTime > 0L) {
-                            val date = localDateOf(current.updateTime)
-                            InfoLine(
-                                updateTimeLabel,
-                                stringResource(
-                                    Res.string.date_full,
-                                    date.year,
-                                    date.month.number,
-                                    date.day
-                                ),
-                            )
-                        }
-                        val hasMoreInfo = current.registrationNum.isNotBlank() ||
-                                current.privacyUrl.isNotBlank() ||
-                                current.app.source == AppSource.WANDOUJIA
-                        if (appInfoExpanded) {
-                            if (current.registrationNum.isNotBlank()) {
-                                InfoLine(registrationLabel, current.registrationNum)
-                            }
-                            if (current.privacyUrl.isNotBlank()) {
-                                InfoLine(
-                                    label = privacyLabel,
-                                    value = tapToOpenText,
-                                    valueColor = MiuixTheme.colorScheme.primary,
-                                    onValueClick = { uriHandler.openUri(current.privacyUrl) },
-                                )
-                            }
-                            if (current.app.source == AppSource.WANDOUJIA) {
-                                InfoLine(
-                                    label = historicalVersionsLabel,
-                                    value = historicalVersionsSummary,
-                                    valueColor = MiuixTheme.colorScheme.primary,
-                                    onValueClick = { onOpenHistory(current.app) },
-                                )
-                            }
-                        }
-                        if (hasMoreInfo) {
-                            SectionToggle(
-                                expanded = appInfoExpanded,
-                                onToggle = { appInfoExpanded = !appInfoExpanded },
-                            )
-                        }
+                Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
+                    InfoLine(packageNameLabel, current.app.packageName)
+                    InfoLine(versionLabel, current.app.versionName)
+                    if (current.updateTime > 0L) {
+                        val date = localDateOf(current.updateTime)
+                        InfoLine(
+                            updateTimeLabel,
+                            stringResource(
+                                Res.string.date_full,
+                                date.year,
+                                date.month.number,
+                                date.day,
+                            ),
+                        )
+                    }
+                    if (current.registrationNum.isNotBlank()) {
+                        InfoLine(registrationLabel, current.registrationNum)
+                    }
+                    if (current.privacyUrl.isNotBlank()) {
+                        InfoLine(
+                            label = privacyLabel,
+                            value = tapToOpenText,
+                            valueColor = MiuixTheme.colorScheme.primary,
+                            onValueClick = { uriHandler.openUri(current.privacyUrl) },
+                        )
+                    }
+                    if (current.app.source == AppSource.WANDOUJIA) {
+                        InfoLine(
+                            label = historicalVersionsLabel,
+                            value = historicalVersionsSummary,
+                            valueColor = MiuixTheme.colorScheme.primary,
+                            onValueClick = { onOpenHistory(current.app) },
+                        )
                     }
                 }
             }
@@ -901,6 +891,83 @@ private fun AppDetailContent(
                 },
             )
         }
+    }
+}
+
+/**
+ * 顶部规格条：版本 / 安装包大小 / 更新时间 / 来源。
+ * 只有上下两条 0.5dp 细线和三条竖线，没有卡片底，跟详情页背景齐平。
+ */
+@Composable
+private fun DetailSpecBar(
+    version: String,
+    versionLabel: String,
+    size: String,
+    sizeLabel: String,
+    updated: String,
+    updatedLabel: String,
+    source: String,
+    sourceLabel: String,
+) {
+    val line = MiuixTheme.colorScheme.onSurface.copy(alpha = 0.08f)
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 12.dp),
+    ) {
+        Box(Modifier.fillMaxWidth().height(0.5.dp).background(line))
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(vertical = 12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            SpecCell(version, versionLabel, Modifier.weight(1f))
+            SpecDivider(line)
+            SpecCell(size, sizeLabel, Modifier.weight(1f))
+            SpecDivider(line)
+            SpecCell(updated, updatedLabel, Modifier.weight(1f))
+            SpecDivider(line)
+            SpecCell(source, sourceLabel, Modifier.weight(1f))
+        }
+        Box(Modifier.fillMaxWidth().height(0.5.dp).background(line))
+    }
+}
+
+@Composable
+private fun SpecDivider(color: Color) {
+    Box(
+        modifier = Modifier
+            .width(0.5.dp)
+            .height(24.dp)
+            .background(color),
+    )
+}
+
+@Composable
+private fun SpecCell(value: String, label: String, modifier: Modifier = Modifier) {
+    Column(
+        modifier = modifier,
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(2.dp),
+    ) {
+        Text(
+            text = value,
+            color = MiuixTheme.colorScheme.onSurface,
+            fontSize = 14.sp,
+            lineHeight = 18.sp,
+            fontWeight = FontWeight.Medium,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
+        Text(
+            text = label,
+            color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+            fontSize = 11.sp,
+            lineHeight = 14.sp,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
     }
 }
 
@@ -1463,6 +1530,20 @@ private fun AppDetailHeading(
     onShare: () -> Unit,
     onSaveImage: (String, String) -> Unit,
 ) {
+    val metaDownloadsLabel = stringResource(Res.string.download_count)
+    // 标题下只留「评分 · 下载量」两项，评价数和分级在评论卡片里另有展示，避免一行被截断
+    val metaText = buildString {
+        if (detail.app.ratingScore > 0) {
+            append("★ ")
+            append(formatRating(detail.app.ratingScore))
+        }
+        val downloads = detail.downloadCount.takeUnless { detail.app.source == AppSource.SAMSUNG }
+        if (downloads != null && downloads > 0) {
+            if (isNotEmpty()) append(" · ")
+            append(formatCount(downloads))
+            append(metaDownloadsLabel)
+        }
+    }
     Row(
         modifier = Modifier
             .padding(top = 12.dp)
@@ -1504,6 +1585,15 @@ private fun AppDetailHeading(
                     style = MiuixTheme.textStyles.body2.copy(lineHeight = 18.sp),
                     maxLines = 1,
                 )
+                if (metaText.isNotBlank()) {
+                    Text(
+                        text = metaText,
+                        color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                        style = MiuixTheme.textStyles.footnote1.copy(lineHeight = 16.sp),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
             }
             Row(
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
