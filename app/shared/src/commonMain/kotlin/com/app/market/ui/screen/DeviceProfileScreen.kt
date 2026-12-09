@@ -79,6 +79,7 @@ import top.yukonga.miuix.kmp.theme.MiuixTheme
 import top.yukonga.miuix.kmp.utils.overScrollVertical
 import top.yukonga.miuix.kmp.utils.scrollEndHaptic
 import com.app.market.ui.component.GlassDialog
+import com.app.market.ui.theme.AppRadius
 
 private val TabRowBottomPadding = 6.dp
 
@@ -277,7 +278,7 @@ private fun DeviceProfileSourcePage(
         ),
     ) {
         item(key = "source") {
-            Card(modifier = Modifier.fillMaxWidth()) {
+            Card(modifier = Modifier.fillMaxWidth(), cornerRadius = AppRadius.card) {
                 val templateNamesForSource = templates.map { it.name }
                 val sourceItems = buildList {
                     add(customLabel)
@@ -314,7 +315,7 @@ private fun DeviceProfileSourcePage(
         }
         if (appSource == OPPO) {
             item(key = "oppo-store-region") {
-                Card(modifier = Modifier.fillMaxWidth()) {
+                Card(modifier = Modifier.fillMaxWidth(), cornerRadius = AppRadius.card) {
                     WindowDropdownPreference(
                         title = stringResource(Res.string.profile_store_region),
                         items = listOf(chinaRegionLabel, globalRegionLabel),
@@ -339,7 +340,7 @@ private fun DeviceProfileSourcePage(
         }
         if (appSource == SAMSUNG) {
             item(key = "samsung-store-region") {
-                Card(modifier = Modifier.fillMaxWidth()) {
+                Card(modifier = Modifier.fillMaxWidth(), cornerRadius = AppRadius.card) {
                     WindowDropdownPreference(
                         title = stringResource(Res.string.profile_store_region),
                         items = listOf(chinaRegionLabel, globalRegionLabel),

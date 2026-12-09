@@ -56,6 +56,7 @@ import top.yukonga.miuix.kmp.basic.TextField
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import top.yukonga.miuix.kmp.utils.overScrollVertical
 import top.yukonga.miuix.kmp.utils.scrollEndHaptic
+import com.app.market.ui.theme.AppRadius
 
 @Composable
 fun ManualUpdateScreen(
@@ -193,6 +194,7 @@ private fun ManualUpdateResultCard(
         onClick = onOpenDetail,
         showIndication = true,
         insideMargin = PaddingValues(16.dp),
+        cornerRadius = AppRadius.card,
     ) {
         Row(
             horizontalArrangement = Arrangement.spacedBy(16.dp),

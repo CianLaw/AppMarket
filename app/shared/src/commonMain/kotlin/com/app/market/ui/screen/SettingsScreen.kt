@@ -93,6 +93,7 @@ import top.yukonga.miuix.kmp.preference.SwitchPreference
 import top.yukonga.miuix.kmp.preference.WindowDropdownPreference
 import top.yukonga.miuix.kmp.utils.overScrollVertical
 import top.yukonga.miuix.kmp.utils.scrollEndHaptic
+import com.app.market.ui.theme.AppRadius
 
 @Composable
 fun SettingsTab(
@@ -151,7 +152,7 @@ fun SettingsTab(
                 val sourceOptions = AppSource.entries
                 val updateSourceOptions = AppSource.entries.filter { it.capabilities.supportsUpdates }
                 val todaySourceOptions = AppSource.entries.filter { it.capabilities.supportsTodayFeed }
-                Card(modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp)) {
+                Card(modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp), cornerRadius = AppRadius.card) {
                     WindowDropdownPreference(
                         title = stringResource(Res.string.today_source),
                         summary = stringResource(Res.string.today_source_summary),
@@ -180,7 +181,7 @@ fun SettingsTab(
             if (appManagementSupported) {
                 item { SectionTitle(text = stringResource(Res.string.nav_updates)) }
                 item {
-                    Card(modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp)) {
+                    Card(modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp), cornerRadius = AppRadius.card) {
                         SwitchPreference(
                             title = stringResource(Res.string.show_system_apps),
                             summary = stringResource(Res.string.show_system_apps_summary),
@@ -230,7 +231,7 @@ fun SettingsTab(
             }
             if (showSearchFilters) {
                 item {
-                    Card(modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp)) {
+                    Card(modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp), cornerRadius = AppRadius.card) {
                         if (searchCapabilities.supportsSearchAdsFilter) {
                             SwitchPreference(
                                 title = stringResource(Res.string.remove_search_ads),
@@ -261,7 +262,7 @@ fun SettingsTab(
             if (showDetailOptions) {
                 item { SectionTitle(text = stringResource(Res.string.app_detail)) }
                 item {
-                    Card(modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp)) {
+                    Card(modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp), cornerRadius = AppRadius.card) {
                         if (searchCapabilities.supportsPromotions) {
                             SwitchPreference(
                                 title = stringResource(Res.string.show_promotions),
@@ -291,7 +292,7 @@ fun SettingsTab(
             }
             item { SectionTitle(text = stringResource(Res.string.settings_section_download_install)) }
             item {
-                Card(modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp)) {
+                Card(modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp), cornerRadius = AppRadius.card) {
                     ArrowPreference(
                         title = stringResource(Res.string.downloading_apps),
                         summary = stringResource(Res.string.downloading_apps_summary),
@@ -330,7 +331,7 @@ fun SettingsTab(
             item {
                 // 底栏只剩「应用 / GitHub / 我的」，启动页只能是应用页
                 val homePageOptions = listOf(HomePage.TODAY)
-                Card(modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp)) {
+                Card(modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp), cornerRadius = AppRadius.card) {
                     WindowDropdownPreference(
                         title = stringResource(Res.string.home_page),
                         summary = stringResource(Res.string.home_page_summary),

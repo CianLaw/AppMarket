@@ -61,6 +61,7 @@ import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.icon.MiuixIcons
 import top.yukonga.miuix.kmp.icon.extended.Back
 import top.yukonga.miuix.kmp.theme.MiuixTheme
+import com.app.market.ui.theme.AppRadius
 
 /**
  * GitHub 账号登录。
@@ -104,6 +105,7 @@ fun GithubLoginScreen(
             Card(
                 modifier = Modifier.fillMaxWidth(),
                 insideMargin = PaddingValues(16.dp),
+                cornerRadius = AppRadius.card,
             ) {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text(
@@ -119,7 +121,7 @@ fun GithubLoginScreen(
                 }
             }
 
-            Card(modifier = Modifier.fillMaxWidth(), insideMargin = PaddingValues(16.dp)) {
+            Card(modifier = Modifier.fillMaxWidth(), insideMargin = PaddingValues(16.dp), cornerRadius = AppRadius.card) {
                 Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     FieldLabel(stringResource(Res.string.profile_github_username))
                     InputField(
@@ -209,7 +211,7 @@ private fun InputField(
     Box(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(12.dp))
+            .clip(RoundedCornerShape(18.dp))
             .background(MiuixTheme.colorScheme.onSurface.copy(alpha = 0.06f))
             .padding(horizontal = 12.dp, vertical = 12.dp),
     ) {
@@ -237,7 +239,7 @@ private fun PrimaryAction(text: String, enabled: Boolean, onClick: () -> Unit) {
         modifier = Modifier
             .fillMaxWidth()
             .height(46.dp)
-            .clip(RoundedCornerShape(14.dp))
+            .clip(RoundedCornerShape(20.dp))
             .background(
                 if (enabled) {
                     MiuixTheme.colorScheme.primary.copy(alpha = 0.16f)
@@ -266,7 +268,7 @@ private fun SecondaryAction(text: String, enabled: Boolean, onClick: () -> Unit)
         modifier = Modifier
             .fillMaxWidth()
             .padding(vertical = 4.dp)
-            .clip(RoundedCornerShape(12.dp))
+            .clip(RoundedCornerShape(18.dp))
             .clickable(enabled = enabled, onClick = onClick)
             .padding(vertical = 12.dp),
         horizontalArrangement = Arrangement.Center,

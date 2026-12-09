@@ -85,6 +85,7 @@ import top.yukonga.miuix.kmp.squircle.squircleClip
 import top.yukonga.miuix.kmp.theme.MiuixTheme.colorScheme
 import top.yukonga.miuix.kmp.utils.overScrollVertical
 import top.yukonga.miuix.kmp.utils.scrollEndHaptic
+import com.app.market.ui.theme.AppRadius
 
 @Composable
 fun AboutScreen(
@@ -260,7 +261,7 @@ private fun AboutContent(
                         if (backdrop != null) {
                             Modifier.textureBlur(
                                 backdrop = backdrop,
-                                shape = RoundedCornerShape(16.dp),
+                                shape = RoundedCornerShape(22.dp),
                                 blurRadius = 150f,
                                 noiseCoefficient = BlurDefaults.NoiseCoefficient,
                                 colors = BlurColors(blendColors = logoBlend),
@@ -323,7 +324,7 @@ private fun AboutContent(
                                 if (backdrop != null) {
                                     Modifier.textureBlur(
                                         backdrop = backdrop,
-                                        shape = RoundedCornerShape(16.dp),
+                                        shape = RoundedCornerShape(22.dp),
                                         blurRadius = 60f,
                                         noiseCoefficient = BlurDefaults.NoiseCoefficient,
                                         colors = BlurColors(blendColors = cardBlendColors),
@@ -335,6 +336,7 @@ private fun AboutContent(
                             if (backdrop != null && blurEnabled) Color.Transparent else colorScheme.surfaceContainer,
                             Color.Transparent,
                         ),
+                        cornerRadius = AppRadius.card,
                     ) {
                         ArrowPreference(
                             title = "AndroidX Activity",

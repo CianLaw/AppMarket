@@ -46,6 +46,7 @@ import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import top.yukonga.miuix.kmp.utils.overScrollVertical
 import top.yukonga.miuix.kmp.utils.scrollEndHaptic
+import com.app.market.ui.theme.AppRadius
 
 @Composable
 fun IgnoredAppsScreen(
@@ -110,7 +111,7 @@ private fun LazyListScope.ignoredSection(
     }
     if (entries.isEmpty()) {
         item(key = "card-$title") {
-            Card(modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp)) {
+            Card(modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp), cornerRadius = AppRadius.card) {
                 Text(
                     text = emptyHint,
                     color = MiuixTheme.colorScheme.onSurfaceVariantSummary,

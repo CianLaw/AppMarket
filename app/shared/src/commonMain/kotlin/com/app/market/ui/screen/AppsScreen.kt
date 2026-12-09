@@ -82,6 +82,7 @@ import top.yukonga.miuix.kmp.icon.extended.Tune
 import top.yukonga.miuix.kmp.icon.extended.Home
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import com.app.market.ui.component.edgeFade
+import com.app.market.ui.theme.AppRadius
 
 /**
  * 「应用」页签：商店式的分类入口 + 金米奖精选 + 热门应用。
@@ -292,7 +293,7 @@ private fun CategoryCell(
     val label = stringResource(spec.label)
     Column(
         modifier = modifier
-            .clip(RoundedCornerShape(16.dp))
+            .clip(RoundedCornerShape(22.dp))
             .clickable { onClick(label) }
             .padding(vertical = 6.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
@@ -300,7 +301,7 @@ private fun CategoryCell(
         Box(
             modifier = Modifier
                 .size(52.dp)
-                .clip(RoundedCornerShape(17.dp))
+                .clip(RoundedCornerShape(22.dp))
                 .background(spec.tint),
             contentAlignment = Alignment.Center,
         ) {
@@ -329,7 +330,7 @@ private fun FeaturedAwardCard(item: TodayFeaturedItem, onClick: () -> Unit) {
     val app = item.app ?: item.apps.firstOrNull()
     Card(
         modifier = Modifier.width(262.dp),
-        cornerRadius = 16.dp,
+        cornerRadius = AppRadius.card,
         insideMargin = PaddingValues(10.dp),
         onClick = onClick,
     ) {

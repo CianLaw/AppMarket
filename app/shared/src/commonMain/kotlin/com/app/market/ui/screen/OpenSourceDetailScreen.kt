@@ -67,6 +67,7 @@ import top.yukonga.miuix.kmp.basic.Scaffold
 import top.yukonga.miuix.kmp.basic.SmallTopAppBar
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.theme.MiuixTheme
+import com.app.market.ui.theme.AppRadius
 
 /**
  * 开源专区详情：拉取该仓库的 latest Release，找到 apk 资产后直接交给下载队列，
@@ -131,6 +132,7 @@ fun OpenSourceDetailScreen(
                     .fillMaxWidth()
                     .padding(horizontal = 12.dp),
                 insideMargin = PaddingValues(16.dp),
+                cornerRadius = AppRadius.card,
             ) {
                 Column {
                     Row(verticalAlignment = Alignment.CenterVertically) {
@@ -174,6 +176,7 @@ fun OpenSourceDetailScreen(
                     .fillMaxWidth()
                     .padding(horizontal = 12.dp),
                 insideMargin = PaddingValues(16.dp),
+                cornerRadius = AppRadius.card,
             ) {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     DetailLine(stringResource(Res.string.opensource_repo), repo)

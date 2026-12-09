@@ -87,8 +87,9 @@ import top.yukonga.miuix.kmp.theme.MiuixTheme
 import top.yukonga.miuix.kmp.utils.overScrollVertical
 import top.yukonga.miuix.kmp.utils.scrollEndHaptic
 import kotlin.math.ceil
+import com.app.market.ui.theme.AppRadius
 
-private val PaperCardRadius = 16.dp
+private val PaperCardRadius = AppRadius.card
 private val TodayGridMinCellWidth = 320.dp
 
 @Composable

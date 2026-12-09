@@ -212,6 +212,7 @@ import top.yukonga.miuix.kmp.utils.scrollEndHaptic
 import kotlin.math.abs
 import kotlin.math.roundToInt
 import kotlin.time.Duration.Companion.milliseconds
+import com.app.market.ui.theme.AppRadius
 
 private val PREVIEW_ITEM_HEIGHT = 200.dp
 private val PROMOTION_PREVIEW_WIDTH = 256.dp
@@ -750,7 +751,7 @@ private fun AppDetailContent(
                         modifier = Modifier
                             .fillMaxWidth()
                             .padding(horizontal = 12.dp),
-                        cornerRadius = 16.dp,
+                        cornerRadius = AppRadius.card,
                         insideMargin = PaddingValues(16.dp),
                     ) {
                         Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
@@ -1222,7 +1223,7 @@ private fun VideoPreviewCard(
             .graphicsLayer { alpha = if (hidden) 0f else 1f }
             .squircleSurface(
                 color = MiuixTheme.colorScheme.surfaceContainer,
-                cornerRadius = 16.dp,
+                cornerRadius = AppRadius.card,
             )
             .clickable(onClick = onClick),
         contentAlignment = Alignment.Center,
@@ -1238,7 +1239,7 @@ private fun VideoPreviewCard(
                 .size(44.dp)
                 .squircleBackground(
                     color = Color.Black.copy(alpha = 0.35f),
-                    cornerRadius = 22.dp,
+                    cornerRadius = 26.dp,
                 ),
             contentAlignment = Alignment.Center,
         ) {
@@ -1466,7 +1467,7 @@ private fun IntroductionSummary(
             .padding(horizontal = 12.dp)
             .fillMaxWidth(),
     ) {
-        Card(Modifier.fillMaxWidth(), insideMargin = PaddingValues(16.dp)) {
+        Card(Modifier.fillMaxWidth(), insideMargin = PaddingValues(16.dp), cornerRadius = AppRadius.card) {
             Column(Modifier.fillMaxWidth()) {
                 Text(
                     text = text,

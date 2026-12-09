@@ -53,6 +53,7 @@ import top.yukonga.miuix.kmp.theme.MiuixTheme
 import top.yukonga.miuix.kmp.utils.overScrollVertical
 import top.yukonga.miuix.kmp.utils.scrollEndHaptic
 import com.app.market.ui.component.GlassDialog
+import com.app.market.ui.theme.AppRadius
 
 @Composable
 fun InstallerSettingsScreen(
@@ -82,7 +83,7 @@ fun InstallerSettingsScreen(
             ),
         ) {
             item(key = "mode") {
-                Card(modifier = Modifier.fillMaxWidth()) {
+                Card(modifier = Modifier.fillMaxWidth(), cornerRadius = AppRadius.card) {
                     InstallerModeRow(
                         label = stringResource(Res.string.installer_mode_default),
                         summary = stringResource(Res.string.installer_mode_default_summary),
@@ -116,7 +117,7 @@ fun InstallerSettingsScreen(
 
             item(key = "save") {
                 val deleteAfterInstall = state.mode == InstallerMode.THIRD_PARTY
-                Card(modifier = Modifier.fillMaxWidth()) {
+                Card(modifier = Modifier.fillMaxWidth(), cornerRadius = AppRadius.card) {
                     SwitchPreference(
                         title = stringResource(
                             if (deleteAfterInstall) {

@@ -48,6 +48,7 @@ import top.yukonga.miuix.kmp.icon.MiuixIcons
 import top.yukonga.miuix.kmp.icon.extended.ChevronForward
 import top.yukonga.miuix.kmp.icon.extended.MindMap
 import top.yukonga.miuix.kmp.theme.MiuixTheme
+import com.app.market.ui.theme.AppRadius
 
 /**
  * 详情页「智能摘要」折叠卡：默认收起，只露一行标题和「展开」，
@@ -112,7 +113,7 @@ fun CollapsibleSection(
         modifier = modifier
             .fillMaxWidth()
             .padding(horizontal = 12.dp),
-        cornerRadius = 18.dp,
+        cornerRadius = AppRadius.card,
         insideMargin = PaddingValues(0.dp),
     ) {
         Column(Modifier.fillMaxWidth()) {

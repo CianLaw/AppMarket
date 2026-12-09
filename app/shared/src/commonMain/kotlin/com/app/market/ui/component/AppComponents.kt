@@ -90,6 +90,7 @@ import top.yukonga.miuix.kmp.squircle.squircleClip
 import top.yukonga.miuix.kmp.squircle.squircleSurface
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import coil3.Image as CoilImage
+import com.app.market.ui.theme.AppRadius
 
 @Composable
 fun AppAsyncImage(
@@ -238,7 +239,7 @@ fun RelatedAppsCard(
 ) {
     Card(
         modifier = Modifier.fillMaxWidth(),
-        cornerRadius = 16.dp,
+        cornerRadius = AppRadius.card,
         colors = colors,
         insideMargin = PaddingValues(0.dp),
     ) {
@@ -509,7 +510,7 @@ private fun SearchTag(text: String, modifier: Modifier = Modifier) {
         modifier = modifier
             .squircleSurface(
                 color = MiuixTheme.colorScheme.onSurfaceVariantSummary.copy(alpha = 0.15f),
-                cornerRadius = 5.dp,
+                cornerRadius = 8.dp,
             )
             .padding(horizontal = 5.dp, vertical = 1.dp),
     )

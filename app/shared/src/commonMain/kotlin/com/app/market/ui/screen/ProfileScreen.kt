@@ -134,6 +134,7 @@ import top.yukonga.miuix.kmp.utils.overScrollVertical
 import top.yukonga.miuix.kmp.utils.scrollEndHaptic
 import com.app.market.ui.component.GlassDialog
 import com.app.market.ui.component.edgeFade
+import com.app.market.ui.theme.AppRadius
 
 /**
  * 「我的」页：账号卡 + 本地应用管理入口 + 更多。
@@ -595,7 +596,7 @@ private fun IconStack(icons: List<String>) {
                     modifier = Modifier
                         .offset(x = (index * 20 - (if (shown.size == 2) 10 else 0)).dp)
                         .size(34.dp)
-                        .clip(RoundedCornerShape(10.dp))
+                        .clip(RoundedCornerShape(16.dp))
                         .background(MiuixTheme.colorScheme.surface),
                 ) {
                     AppAsyncImage(
@@ -603,7 +604,7 @@ private fun IconStack(icons: List<String>) {
                         contentDescription = null,
                         modifier = Modifier
                             .size(34.dp)
-                            .clip(RoundedCornerShape(10.dp)),
+                            .clip(RoundedCornerShape(16.dp)),
                     )
                 }
             }
@@ -628,6 +629,7 @@ private fun OverviewCard(
             .fillMaxWidth()
             .padding(horizontal = 12.dp),
         insideMargin = PaddingValues(vertical = 14.dp),
+        cornerRadius = AppRadius.card,
     ) {
         Row(modifier = Modifier.fillMaxWidth()) {
             OverviewColumn(
@@ -681,7 +683,7 @@ private fun OverviewColumn(
 ) {
     Column(
         modifier = modifier
-            .clip(RoundedCornerShape(18.dp))
+            .clip(RoundedCornerShape(24.dp))
             .clickable(onClick = onClick)
             .padding(vertical = 4.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
@@ -734,6 +736,7 @@ private fun ExploreCard(
             .fillMaxWidth()
             .padding(horizontal = 12.dp),
         insideMargin = PaddingValues(vertical = 8.dp),
+        cornerRadius = AppRadius.card,
     ) {
         Column(modifier = Modifier.fillMaxWidth()) {
             Text(
@@ -766,7 +769,7 @@ private fun ExploreRow(
             contentDescription = null,
             modifier = Modifier
                 .size(52.dp)
-                .clip(RoundedCornerShape(14.dp))
+                .clip(RoundedCornerShape(20.dp))
                 .background(MiuixTheme.colorScheme.surfaceContainer),
         )
         Spacer(Modifier.width(12.dp))

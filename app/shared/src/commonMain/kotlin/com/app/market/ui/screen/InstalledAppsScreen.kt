@@ -54,6 +54,7 @@ import top.yukonga.miuix.kmp.basic.SmallTopAppBar
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.preference.SwitchPreference
 import top.yukonga.miuix.kmp.theme.MiuixTheme
+import com.app.market.ui.theme.AppRadius
 
 /**
  * 「已装应用」：本机应用的清单，可打开、跳到商店详情、调起卸载。
@@ -146,7 +147,7 @@ private fun InstalledAppsContent(
                 }
             }
             item(key = "system") {
-                Card(modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp)) {
+                Card(modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp), cornerRadius = AppRadius.card) {
                     SwitchPreference(
                         title = stringResource(Res.string.installed_apps_show_system),
                         summary = stringResource(Res.string.installed_apps),
@@ -195,6 +196,7 @@ private fun InstalledAppItem(
             .fillMaxWidth()
             .padding(horizontal = 12.dp)
             .clickable(onClick = onOpenDetail),
+        cornerRadius = AppRadius.card,
     ) {
         Row(
             modifier = Modifier
@@ -205,7 +207,7 @@ private fun InstalledAppItem(
             Box(
                 modifier = Modifier
                     .size(44.dp)
-                    .clip(RoundedCornerShape(12.dp))
+                    .clip(RoundedCornerShape(18.dp))
                     .background(MiuixTheme.colorScheme.secondaryContainer),
                 contentAlignment = Alignment.Center,
             ) {

@@ -362,7 +362,7 @@ private fun SearchResultsList(
                                 modifier = Modifier
                                     .squircleSurface(
                                         color = MiuixTheme.colorScheme.surfaceContainer,
-                                        cornerRadius = 14.dp,
+                                        cornerRadius = 20.dp,
                                     )
                                     .combinedClickable(
                                         onClick = { onSearchHistory(item) },

@@ -13,6 +13,7 @@ import androidx.compose.ui.unit.dp
 import top.yukonga.miuix.kmp.basic.CardDefaults
 import top.yukonga.miuix.kmp.squircle.squircleSurface
 import top.yukonga.miuix.kmp.theme.LocalContentColor
+import com.app.market.ui.theme.AppRadius
 
 /**
  * One slice of a visual card that has been split into independent lazy items: the first
@@ -34,8 +35,8 @@ fun CardSegmentContainer(
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val colors = CardDefaults.defaultColors()
-    val topCorner = if (isFirst) CardDefaults.CornerRadius else 0.dp
-    val bottomCorner = if (isLast) CardDefaults.CornerRadius else 0.dp
+    val topCorner = if (isFirst) AppRadius.card else 0.dp
+    val bottomCorner = if (isLast) AppRadius.card else 0.dp
     val surfaceModifier = when {
         flat -> Modifier
         topCorner == 0.dp && bottomCorner == 0.dp -> Modifier.background(colors.color)
