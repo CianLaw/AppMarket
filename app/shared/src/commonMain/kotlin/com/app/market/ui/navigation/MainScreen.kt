@@ -98,9 +98,9 @@ import top.yukonga.miuix.kmp.basic.rememberNavigationRailState
 import top.yukonga.miuix.kmp.blur.layerBackdrop
 import top.yukonga.miuix.kmp.blur.rememberLayerBackdrop
 import top.yukonga.miuix.kmp.icon.MiuixIcons
+import top.yukonga.miuix.kmp.icon.extended.Search
 import com.app.market.ui.component.GithubMark
 import top.yukonga.miuix.kmp.icon.extended.GridView
-import top.yukonga.miuix.kmp.icon.extended.Search
 import top.yukonga.miuix.kmp.icon.extended.Settings
 import top.yukonga.miuix.kmp.icon.extended.Update
 import top.yukonga.miuix.kmp.theme.MiuixTheme
@@ -263,6 +263,13 @@ fun MainPage(
                                 label = stringResource(tab.labelRes),
                             )
                         }
+                        // 宽屏没有底栏圆钮，搜索单独占一格
+                        NavigationRailItem(
+                            selected = false,
+                            onClick = { navigator.push(Route.SearchPage(keyword = "")) },
+                            icon = MiuixIcons.Search,
+                            label = stringResource(Res.string.nav_search),
+                        )
                     }
                 }
                 pagerContent(
@@ -309,6 +316,14 @@ fun MainPage(
                                         badge = navigationBadge(tab, updatesState.updates.size),
                                     )
                                 }
+                                // 关掉悬浮底栏时没有圆钮了，搜索得在原生栏里补一格，否则入口消失
+                                NavigationBarItem(
+                                    modifier = Modifier.weight(1f),
+                                    selected = false,
+                                    onClick = { navigator.push(Route.SearchPage(keyword = "")) },
+                                    icon = MiuixIcons.Search,
+                                    label = stringResource(Res.string.nav_search),
+                                )
                             }
                         }
                     } else {
