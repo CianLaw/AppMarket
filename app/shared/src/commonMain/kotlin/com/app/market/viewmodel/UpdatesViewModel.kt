@@ -15,6 +15,9 @@ import com.app.market.domain.repository.PackageRepository
 import com.app.market.domain.repository.UpdatePreferencesRepository
 import com.app.market.platform.UiPlatform
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.channelFlow
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -24,6 +27,8 @@ import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 
 @Immutable
 data class UpdatesUiState(
@@ -95,13 +100,8 @@ class UpdatesViewModel(
         // Seed the last result for an instant warm launch — reconciled against the installed set so
         // out-of-band updates don't flash a stale row. Only while the live check hasn't returned yet.
         viewModelScope.launch {
-            val selectedSource = prefs.updateSource.value
-            // The legacy cache is Xiaomi-owned. Never show it while a non-Xiaomi update source is selected.
-            val cached = if (selectedSource == AppSource.XIAOMI) {
-                sources.loadReconciledCachedUpdates()
-            } else {
-                emptyList()
-            }
+            // 缓存只存小米源的结果（其它源的应用 id 不能跨源复用），冷启动先拿它压住空白。
+            val cached = sources.loadReconciledCachedUpdates()
             if (cached.isNotEmpty()) {
                 _raw.update { if (it.all.isEmpty()) it.copy(all = cached) else it }
             }
@@ -118,16 +118,7 @@ class UpdatesViewModel(
                 }
             }
         }
-        viewModelScope.launch {
-            var activeSource = prefs.updateSource.value
-            prefs.updateSource.collect { nextSource ->
-                if (nextSource == activeSource) return@collect
-                activeSource = nextSource
-                // Source-owned IDs, refs and delta metadata cannot survive a source switch.
-                _raw.value = RawUpdates(loading = initialCheckStarted)
-                if (initialCheckStarted) runCheck()
-            }
-        }
+        // 更新检查固定走「全部来源」，不再随 updataSource 变化重启。
     }
 
     fun setShowSystemUpdates(value: Boolean) = persist { prefs.setShowSystemUpdates(value) }
@@ -156,9 +147,8 @@ class UpdatesViewModel(
         }
         checkJob = viewModelScope.launch {
             try {
-                val selectedSource = prefs.updateSource.value
                 var latestLiveUpdates: List<MarketAppInfo>? = null
-                sources.checkUpdatesFlow(selectedSource).collect { updates ->
+                multiSourceUpdatesFlow().collect { updates ->
                     latestLiveUpdates = updates
                     _raw.update { current ->
                         current.copy(
@@ -176,8 +166,8 @@ class UpdatesViewModel(
                         all = finalUpdates,
                     )
                 }
-                // The persisted cache predates source-aware rows and is Xiaomi-only.
-                if (selectedSource == AppSource.XIAOMI) prefs.saveCachedUpdates(finalUpdates)
+                // 缓存保持小米口径，避免跨源应用 id 混入冷启动列表。
+                prefs.saveCachedUpdates(finalUpdates.filter { it.source == AppSource.XIAOMI })
             } catch (_: InstalledPackagesUnavailableException) {
                 _raw.update { it.copy(loading = false, checkFailed = false, appListPermissionRequired = true) }
             } catch (e: CancellationException) {
@@ -186,6 +176,44 @@ class UpdatesViewModel(
                 _raw.update { it.copy(loading = false, checkFailed = true, appListPermissionRequired = false) }
             }
         }
+    }
+
+    /**
+     * 全源更新检查：所有支持更新的商店并发跑，边拿边按包名合并（同包名保留高版本）。
+     * 任一源先返回就先出结果，慢源不拖累首屏；全部失败才判定为检查失败。
+     */
+    private fun multiSourceUpdatesFlow(): Flow<List<MarketAppInfo>> = channelFlow {
+        var merged: List<MarketAppInfo> = emptyList()
+        val mutex = Mutex()
+        var succeeded = 0
+        var failed = 0
+        coroutineScope {
+            AppSource.UpdateSources.forEach { source ->
+                launch {
+                    try {
+                        sources.checkUpdatesFlow(source).collect { updates ->
+                            val dirty = mutex.withLock {
+                                val next = mergeUpdateSources(merged, updates)
+                                val changed = next.size != merged.size ||
+                                    next.indices.any { next[it].packageName != merged.getOrNull(it)?.packageName ||
+                                        next[it].versionCode != merged.getOrNull(it)?.versionCode }
+                                merged = next
+                                changed
+                            }
+                            if (dirty) send(merged)
+                        }
+                        mutex.withLock { succeeded++ }
+                    } catch (e: CancellationException) {
+                        throw e
+                    } catch (e: InstalledPackagesUnavailableException) {
+                        throw e
+                    } catch (_: Throwable) {
+                        mutex.withLock { failed++ }
+                    }
+                }
+            }
+        }
+        if (succeeded == 0 && failed > 0) throw IllegalStateException("所有来源都无法检查更新")
     }
 
     fun download(app: MarketAppInfo) {

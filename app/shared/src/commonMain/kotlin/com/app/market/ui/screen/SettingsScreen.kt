@@ -116,13 +116,12 @@ fun SettingsTab(
     val updatesState by updatesViewModel.uiState.collectAsStateWithLifecycle()
     val installerState by installerSettingsViewModel.uiState.collectAsStateWithLifecycle()
     val homePage by updatesViewModel.homePage.collectAsStateWithLifecycle()
-    val searchSources by updatesViewModel.searchSources.collectAsStateWithLifecycle()
-    val todaySource by updatesViewModel.todaySource.collectAsStateWithLifecycle()
     val showAppComments by updatesViewModel.showAppComments.collectAsStateWithLifecycle()
     val showSameDeveloper by updatesViewModel.showSameDeveloper.collectAsStateWithLifecycle()
     val showPromotions by updatesViewModel.showPromotions.collectAsStateWithLifecycle()
     val stripAppNameSubtitle by updatesViewModel.stripAppNameSubtitle.collectAsStateWithLifecycle()
-    val selectedSource = AppSource.entries.firstOrNull { it in searchSources } ?: AppSource.Default.first()
+    // 搜索已改为「全部来源」聚合，能力判断统一按覆盖最全的小米口径。
+    val selectedSource = AppSource.XIAOMI
     val selectedUpdateSource by updatesViewModel.updateSource.collectAsStateWithLifecycle()
     val searchCapabilities = selectedSource.capabilities
     val showSearchFilters = searchCapabilities.supportsSearchAdsFilter ||
@@ -148,36 +147,6 @@ fun SettingsTab(
                 bottom = bottomPadding + PageVerticalPadding,
             ),
         ) {
-            item {
-                val sourceOptions = AppSource.entries
-                val updateSourceOptions = AppSource.entries.filter { it.capabilities.supportsUpdates }
-                val todaySourceOptions = AppSource.entries.filter { it.capabilities.supportsTodayFeed }
-                Card(modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp), cornerRadius = AppRadius.card) {
-                    WindowDropdownPreference(
-                        title = stringResource(Res.string.today_source),
-                        summary = stringResource(Res.string.today_source_summary),
-                        items = todaySourceOptions.map { appSourceLabel(it) },
-                        selectedIndex = todaySourceOptions.indexOf(todaySource).coerceAtLeast(0),
-                        onSelectedIndexChange = { updatesViewModel.setTodaySource(todaySourceOptions[it]) },
-                    )
-                    if (appManagementSupported) {
-                        WindowDropdownPreference(
-                            title = stringResource(Res.string.update_source),
-                            summary = stringResource(Res.string.update_source_summary),
-                            items = updateSourceOptions.map { appSourceLabel(it) },
-                            selectedIndex = updateSourceOptions.indexOf(selectedUpdateSource).coerceAtLeast(0),
-                            onSelectedIndexChange = { updatesViewModel.setUpdateSource(updateSourceOptions[it]) },
-                        )
-                    }
-                    WindowDropdownPreference(
-                        title = stringResource(Res.string.search_sources),
-                        summary = stringResource(Res.string.search_sources_summary),
-                        items = sourceOptions.map { appSourceLabel(it) },
-                        selectedIndex = sourceOptions.indexOf(selectedSource),
-                        onSelectedIndexChange = { updatesViewModel.setSearchSource(sourceOptions[it]) },
-                    )
-                }
-            }
             if (appManagementSupported) {
                 item { SectionTitle(text = stringResource(Res.string.nav_updates)) }
                 item {

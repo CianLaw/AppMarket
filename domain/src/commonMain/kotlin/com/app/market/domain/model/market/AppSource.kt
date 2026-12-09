@@ -112,6 +112,15 @@ enum class AppSource(val token: String, val capabilities: SourceCapabilities) {
     companion object {
         val Default: Set<AppSource> = setOf(WANDOUJIA)
 
+        /** 「全部来源」：搜索时同时问所有商店，结果按包名合并去重（同包名留高版本）。 */
+        val All: Set<AppSource> = entries.toSet()
+
+        /** 能提供今日内容的源。 */
+        val TodayFeedSources: List<AppSource> = entries.filter { it.capabilities.supportsTodayFeed }
+
+        /** 能提供更新元数据的源。 */
+        val UpdateSources: List<AppSource> = entries.filter { it.capabilities.supportsUpdates }
+
         /** 今日页内容来源默认值；须为声明了 [SourceCapabilities.supportsTodayFeed] 的源。 */
         val DefaultTodaySource: AppSource = XIAOMI
 
@@ -120,11 +129,10 @@ enum class AppSource(val token: String, val capabilities: SourceCapabilities) {
 
         fun parse(raw: String?): Set<AppSource> {
             if (raw.isNullOrBlank()) return Default
-            // 旧版本允许多选；设置页改为单选后按枚举顺序保留第一个有效来源。
-            val selected = entries.firstOrNull { source ->
+            val selected = entries.filter { source ->
                 raw.split(',').any { it.trim() == source.token }
-            }
-            return selected?.let(::setOf) ?: Default
+            }.toSet()
+            return selected.ifEmpty { Default }
         }
 
         fun serialize(sources: Set<AppSource>): String =

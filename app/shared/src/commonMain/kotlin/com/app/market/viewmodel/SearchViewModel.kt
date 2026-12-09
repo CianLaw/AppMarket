@@ -26,6 +26,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 
 /** 每个来源独立翻页，各自的结尾位置可能不同。 */
 @Immutable
@@ -53,6 +54,9 @@ data class SearchUiState(
 
 /** Cap pages fetched per load-more trigger so an all-duplicate tail can't spin indefinitely. */
 private const val MAX_PAGES_PER_LOAD = 5
+
+/** 单源搜索超时：一家商店卡住时直接放弃它，其余源照常出结果。 */
+private const val SEARCH_SOURCE_TIMEOUT_MILLIS = 15_000L
 
 class SearchViewModel(
     private val sources: MarketSourceRepository,
@@ -195,7 +199,7 @@ class SearchViewModel(
                 _uiState.update { it.copy(loading = false, errorMessage = failure?.message ?: "Search failed") }
                 return@launch
             }
-            val items = toItems(mergeApps(emptyList(), orderedApps(fetched)), emptyList())
+            val items = toItems(mergeApps(emptyList(), orderedApps(keyword, fetched)), emptyList())
             _uiState.update {
                 it.copy(
                     loading = false,
@@ -234,7 +238,7 @@ class SearchViewModel(
                 }
                 // 失败的源保留原页码，下次触发重试
                 paging = paging + pagingOf(fetched, nextPages)
-                val incoming = orderedApps(fetched)
+                val incoming = orderedApps(baseKeyword, fetched)
                 // Dedup + commit under the staleness guard: a superseded search flips it, so its page is dropped.
                 val before = _uiState.value
                 if (before.activeKeyword != baseKeyword || before.searchEpoch != baseEpoch) break
@@ -270,12 +274,72 @@ class SearchViewModel(
         }
 
     private suspend fun searchSource(source: AppSource, keyword: String, page: Int): SearchPage = when (source) {
-        else -> sources.search(source, keyword, page)
+        // 全源聚合后同时打 8 个商店，任何一家卡住都不能拖死整个搜索。
+        else -> withTimeoutOrNull(SEARCH_SOURCE_TIMEOUT_MILLIS) { sources.search(source, keyword, page) }
+            ?: throw IllegalStateException("Search timeout: ${source.token}")
     }
 
-    /** 小米在前，让合并结果保持主源的相关性排序。 */
-    private fun orderedApps(fetched: Map<AppSource, Result<SearchPage>>): List<MarketAppInfo> =
-        AppSource.entries.flatMap { fetched[it]?.getOrNull()?.items.orEmpty() }
+    /**
+     * 全源结果的排序：先按「名字命中关键词的程度」排（完全一致 → 前缀 → 包含），
+     * 剩下的按源轮流交错，避免小米一家把前几十条全占了、别的商店被埋到底下。
+     */
+    private fun orderedApps(keyword: String, fetched: Map<AppSource, Result<SearchPage>>): List<MarketAppInfo> {
+        val query = keyword.trim().lowercase()
+        fun score(app: MarketAppInfo): Int {
+            val name = app.displayName.trim().lowercase()
+            return when {
+                query.isEmpty() -> 3
+                name == query -> 0
+                name.startsWith(query) -> 1
+                name.contains(query) -> 2
+                else -> 3
+            }
+        }
+        val matched = ArrayList<Triple<Int, Int, MarketAppInfo>>()
+        val leftovers = ArrayList<List<MarketAppInfo>>()
+        AppSource.entries.forEachIndexed { index, source ->
+            val items = fetched[source]?.getOrNull()?.items.orEmpty()
+            val rest = ArrayList<MarketAppInfo>()
+            items.forEach { app ->
+                val s = score(app)
+                if (s <= 2) matched += Triple(s, index, app) else rest += app
+            }
+            leftovers += rest
+        }
+        // 同一档命中里也让各商店轮流出现，避免一家连排十几条
+        val head = ArrayList<MarketAppInfo>()
+        (0..2).forEach { tier ->
+            val buckets = AppSource.entries.indices.map { index ->
+                matched.filter { it.first == tier && it.second == index }.map { it.third }
+            }
+            var round = 0
+            while (true) {
+                var progressed = false
+                buckets.forEach { list ->
+                    if (round < list.size) {
+                        head += list[round]
+                        progressed = true
+                    }
+                }
+                if (!progressed) break
+                round++
+            }
+        }
+        val interleaved = ArrayList<MarketAppInfo>()
+        var round = 0
+        while (true) {
+            var progressed = false
+            leftovers.forEach { list ->
+                if (round < list.size) {
+                    interleaved += list[round]
+                    progressed = true
+                }
+            }
+            if (!progressed) break
+            round++
+        }
+        return (head + interleaved).distinctBy { it.packageName }
+    }
 
     private fun pagingOf(
         fetched: Map<AppSource, Result<SearchPage>>,

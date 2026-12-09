@@ -59,7 +59,7 @@ internal class UpdatePreferencesRepositoryImpl(
 
     private val _homePage = MutableStateFlow(HomePage.TODAY)
     override val homePage: StateFlow<HomePage> = _homePage.asStateFlow()
-    private val _searchSources = MutableStateFlow(AppSource.Default)
+    private val _searchSources = MutableStateFlow(AppSource.All)
     override val searchSources: StateFlow<Set<AppSource>> = _searchSources.asStateFlow()
     private val _todaySource = MutableStateFlow(AppSource.DefaultTodaySource)
     override val todaySource: StateFlow<AppSource> = _todaySource.asStateFlow()
@@ -87,8 +87,9 @@ internal class UpdatePreferencesRepositoryImpl(
                 _stripAppNameSubtitle.value = it
             },
             observe("homePage", preferences.observe(UpdatePreferenceKeys.HomePage)) { _homePage.value = HomePage.fromToken(it) },
-            observe("searchSources", preferences.observe(UpdatePreferenceKeys.SearchSources)) {
-                _searchSources.value = AppSource.parse(it)
+            // 搜索固定「全部来源」：不再读旧设置，旧值若是单源会把结果限制住。
+            observe("searchSources", preferences.observe(UpdatePreferenceKeys.SearchSources)) { _ ->
+                _searchSources.value = AppSource.All
             },
             observe("todaySource", preferences.observe(UpdatePreferenceKeys.TodaySource)) {
                 _todaySource.value = AppSource.fromToken(it).todayOrDefault()
