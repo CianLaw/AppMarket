@@ -328,12 +328,8 @@ fun SettingsTab(
             }
             item { SectionTitle(text = stringResource(Res.string.general)) }
             item {
-                // 桌面端无「更新」页，首页选项相应剔除
-                val homePageOptions = if (appManagementSupported) {
-                    listOf(HomePage.TODAY, HomePage.UPDATES, HomePage.SEARCH)
-                } else {
-                    listOf(HomePage.TODAY, HomePage.SEARCH)
-                }
+                // 底栏只剩「应用 / GitHub / 我的」，启动页只能是应用页
+                val homePageOptions = listOf(HomePage.TODAY)
                 Card(modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp)) {
                     WindowDropdownPreference(
                         title = stringResource(Res.string.home_page),

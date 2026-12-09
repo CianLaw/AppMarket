@@ -97,6 +97,7 @@ fun UpdatesTab(
     viewModel: UpdatesViewModel,
     bottomPadding: Dp,
     onOpenDetail: (MarketAppInfo) -> Unit,
+    navigationIcon: @Composable () -> Unit = {},
 ) {
     val uiPlatform = koinInject<UiPlatform>()
     val state by viewModel.uiState.collectAsStateWithLifecycle()
@@ -104,7 +105,8 @@ fun UpdatesTab(
     val listState = rememberLazyListState()
 
     MainTabScaffold(
-        title = stringResource(Res.string.nav_updates)
+        title = stringResource(Res.string.nav_updates),
+        navigationIcon = navigationIcon,
     ) { topPadding, backdropModifier, scrollBehavior ->
         val listPadding = PaddingValues(
             start = 12.dp,

@@ -4,6 +4,7 @@
     <!-- Navigation -->
     <string name="nav_today">Today</string>
     <string name="nav_apps">Apps</string>
+    <string name="nav_github">GitHub</string>
     <!-- 应用页 -->
     <string name="apps_categories">Categories</string>
     <string name="apps_featured">Editors' Picks</string>

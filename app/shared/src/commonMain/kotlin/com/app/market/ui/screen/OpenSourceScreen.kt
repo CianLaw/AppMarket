@@ -88,8 +88,8 @@ import top.yukonga.miuix.kmp.theme.MiuixTheme
  */
 @Composable
 fun OpenSourceScreen(
-    onBack: () -> Unit,
     onOpenDetail: (OpenSourceApp) -> Unit,
+    onBack: (() -> Unit)? = null,
 ) {
     val repository = koinInject<OpenSourceRepository>()
     val scope = rememberCoroutineScope()
@@ -199,7 +199,7 @@ fun OpenSourceScreen(
             SmallTopAppBar(
                 title = stringResource(Res.string.opensource_title),
                 scrollBehavior = scrollBehavior,
-                navigationIcon = { CircleBackButton(onClick = onBack) },
+                navigationIcon = { onBack?.let { CircleBackButton(onClick = it) } },
             )
         },
     ) { innerPadding ->

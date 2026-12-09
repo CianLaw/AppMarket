@@ -37,6 +37,9 @@ import com.app.market.ui.screen.SavedPackagesScreen
 import com.app.market.ui.screen.ThemeSettingsScreen
 import com.app.market.ui.screen.TodayArticleScreen
 import com.app.market.ui.screen.UpdateHistoryScreen
+import com.app.market.ui.screen.SearchTab
+import com.app.market.ui.screen.UpdatesTab
+import com.app.market.ui.component.CircleBackButton
 import com.app.market.viewmodel.AppDetailViewModel
 import com.app.market.viewmodel.DeviceProfileViewModel
 import com.app.market.viewmodel.DownloadingAppsViewModel
@@ -297,6 +300,36 @@ fun AppNavigation(
             entry<Route.About>(swipeDismiss = swipeBackDirection) {
                 val uriHandler = LocalUriHandler.current
                 AboutScreen(onBack = { navigator.pop() }, onOpenUrl = { uriHandler.openUri(it) })
+            }
+            entry<Route.SearchPage>(swipeDismiss = swipeBackDirection) { key ->
+                val vm = koinViewModel<SearchViewModel>()
+                SearchTab(
+                    viewModel = vm,
+                    bottomPadding = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding(),
+                    onOpenDetail = {
+                        navigator.push(
+                            Route.AppDetail(it.appId, it.packageName, it.displayName, source = it.source)
+                        )
+                    },
+                    navigationIcon = { CircleBackButton(onClick = { navigator.pop() }) },
+                )
+            }
+            entry<Route.UpdatesPage>(swipeDismiss = swipeBackDirection) {
+                UpdatesTab(
+                    viewModel = updatesViewModel,
+                    bottomPadding = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding(),
+                    onOpenDetail = {
+                        navigator.push(
+                            Route.AppDetail(
+                                it.appId,
+                                it.packageName,
+                                it.displayName,
+                                source = it.source ?: updatesViewModel.updateSource.value,
+                            )
+                        )
+                    },
+                    navigationIcon = { CircleBackButton(onClick = { navigator.pop() }) },
+                )
             }
             entry<Route.Settings>(swipeDismiss = swipeBackDirection) {
                 val uiPlatform = koinInject<UiPlatform>()

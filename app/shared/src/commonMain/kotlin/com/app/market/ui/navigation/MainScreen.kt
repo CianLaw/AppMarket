@@ -2,6 +2,7 @@ package com.app.market.ui.navigation
 
 import androidx.compose.animation.core.Animatable
 import androidx.compose.foundation.MutatePriority
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
@@ -17,6 +18,8 @@ import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.systemBars
 import androidx.compose.foundation.layout.union
 import androidx.compose.foundation.layout.windowInsetsPadding
@@ -53,18 +56,19 @@ import com.app.market.platform.UiPlatform
 import com.app.market.resources.Res
 import com.app.market.resources.nav_profile
 import com.app.market.resources.nav_apps
+import com.app.market.resources.nav_github
 import com.app.market.resources.nav_search
 import com.app.market.resources.nav_settings
 import com.app.market.resources.nav_today
 import com.app.market.resources.nav_updates
 import com.app.market.ui.component.FloatingBottomBar
 import com.app.market.ui.component.FloatingBottomBarItem
+import com.app.market.ui.component.SearchCircleButton
 import com.app.market.ui.component.blur.BlurredBar
 import com.app.market.ui.component.blur.rememberBlurBackdrop
-import com.app.market.ui.screen.SearchTab
+import com.app.market.ui.screen.OpenSourceScreen
 import com.app.market.ui.component.PersonIcon
 import com.app.market.ui.screen.ProfileTab
-import com.app.market.ui.screen.UpdatesTab
 import com.app.market.ui.theme.LocalEnableFloatingBottomBar
 import com.app.market.ui.theme.LocalEnableFloatingBottomBarBlur
 import com.app.market.ui.theme.LocalEnableNavigationBadge
@@ -94,6 +98,7 @@ import top.yukonga.miuix.kmp.basic.rememberNavigationRailState
 import top.yukonga.miuix.kmp.blur.layerBackdrop
 import top.yukonga.miuix.kmp.blur.rememberLayerBackdrop
 import top.yukonga.miuix.kmp.icon.MiuixIcons
+import com.app.market.ui.component.GithubMark
 import top.yukonga.miuix.kmp.icon.extended.GridView
 import top.yukonga.miuix.kmp.icon.extended.Search
 import top.yukonga.miuix.kmp.icon.extended.Settings
@@ -102,7 +107,7 @@ import top.yukonga.miuix.kmp.theme.MiuixTheme
 import kotlin.math.abs
 
 // 主页签集合按平台能力裁剪：桌面端（无法扫描已装应用 / 安装）不含「更新」。
-private enum class MainTab { Apps, Updates, Search, Profile }
+private enum class MainTab { Apps, Github, Profile }
 
 /** 「帮助与反馈」直接指向仓库的 Issues 列表。 */
 private const val FEEDBACK_ISSUES_URL = "https://github.com/YXBwbWFya2V0/AppMarket/issues"
@@ -125,15 +130,8 @@ fun MainPage(
     val enableFloatingBottomBarBlur = LocalEnableFloatingBottomBarBlur.current
     val updatesState by updatesViewModel.uiState.collectAsStateWithLifecycle()
     val appManagementSupported = uiPlatform.packageInstallationSupported
-    val tabs = remember(appManagementSupported) {
-        buildList {
-            add(MainTab.Apps)
-            if (appManagementSupported) add(MainTab.Updates)
-            add(MainTab.Search)
-            add(MainTab.Profile)
-        }
-    }
-    val searchPage = tabs.indexOf(MainTab.Search)
+    // 底栏只剩三项：应用 / GitHub / 我的；搜索挪到最右侧的独立圆钮，更新挪进「我的」。
+    val tabs = remember { listOf(MainTab.Apps, MainTab.Github, MainTab.Profile) }
     fun homeIndexOf(page: HomePage): Int =
         tabs.indexOf(page.toTab()).takeIf { it >= 0 } ?: 0
 
@@ -148,16 +146,7 @@ fun MainPage(
     val isWideScreen = rememberIsWideScreen()
     var notificationPermissionRequested by remember { mutableStateOf(false) }
     var searchFocusRequestId by remember { mutableIntStateOf(0) }
-    val onSearchTabClick = {
-        if (selectedPage == searchPage && !mainPagerState.isNavigating) {
-            searchFocusRequestId += 1
-        } else {
-            mainPagerState.animateToPage(searchPage)
-        }
-    }
-    val onTabClick: (Int, MainTab) -> Unit = { index, tab ->
-        if (tab == MainTab.Search) onSearchTabClick() else mainPagerState.animateToPage(index)
-    }
+    val onTabClick: (Int, MainTab) -> Unit = { index, _ -> mainPagerState.animateToPage(index) }
     val startInitialCheckAfterAppListPermission = {
         val launched = uiPlatform.requestInstalledAppsPermission {
             updatesViewModel.startInitialCheck()
@@ -167,8 +156,7 @@ fun MainPage(
 
     LaunchedEffect(pendingSearchKeyword) {
         val keyword = pendingSearchKeyword ?: return@LaunchedEffect
-        mainPagerState.animateToPage(searchPage)
-        if (keyword.isNotEmpty()) searchViewModel.searchWith(keyword) else searchFocusRequestId += 1
+        navigator.push(Route.SearchPage(keyword = keyword))
         onPendingSearchConsumed()
     }
 
@@ -208,7 +196,7 @@ fun MainPage(
                     viewModel = todayViewModel,
                     updatesViewModel = updatesViewModel.takeIf { appManagementSupported },
                     bottomPadding = bottomPadding,
-                    onClickViewUpdates = { tabs.indexOf(MainTab.Updates).takeIf { it >= 0 }?.let(mainPagerState::animateToPage) },
+                    onClickViewUpdates = { navigator.push(Route.UpdatesPage) },
                     onClickArticle = { article ->
                         navigator.push(Route.TodayArticle(article.rId))
                     },
@@ -218,18 +206,18 @@ fun MainPage(
                     onClickApp = openDetail,
                 )
 
-                MainTab.Updates -> UpdatesTab(
-                    viewModel = updatesViewModel,
-                    bottomPadding = bottomPadding,
-                    onOpenDetail = openDetail,
-                )
-
-                MainTab.Search -> SearchTab(
-                    viewModel = searchViewModel,
-                    bottomPadding = bottomPadding,
-                    onOpenDetail = openDetail,
-                    isCurrentPage = selectedPage == searchPage,
-                    focusRequestId = searchFocusRequestId,
+                MainTab.Github -> OpenSourceScreen(
+                    onBack = null,
+                    onOpenDetail = { app ->
+                        navigator.push(
+                            Route.OpenSourceDetail(
+                                repo = app.repo,
+                                category = app.category,
+                                stars = app.stars,
+                                name = app.name,
+                            )
+                        )
+                    },
                 )
 
                 MainTab.Profile -> ProfileTab(
@@ -243,11 +231,7 @@ fun MainPage(
                     onNavigateFavorites = { navigator.push(Route.Favorites) },
                     onNavigateHistory = { navigator.push(Route.BrowsingHistory) },
                     onNavigateInstalledApps = { navigator.push(Route.InstalledApps) },
-                    onNavigateUpdates = {
-                        tabs.indexOf(MainTab.Updates)
-                            .takeIf { it >= 0 }
-                            ?.let(mainPagerState::animateToPage)
-                    },
+                    onNavigateUpdates = { navigator.push(Route.UpdatesPage) },
                     onNavigateFeedback = { uriHandler.openUri(FEEDBACK_ISSUES_URL) },
                     onNavigateOpenSource = { navigator.push(Route.OpenSource) },
                     onNavigateAbout = { navigator.push(Route.About) },
@@ -328,49 +312,60 @@ fun MainPage(
                             }
                         }
                     } else {
-                        FloatingBottomBar(
+                        Row(
                             modifier = Modifier
+                                .fillMaxWidth()
                                 .padding(
                                     bottom = 12.dp + WindowInsets.navigationBars.asPaddingValues()
                                         .calculateBottomPadding(),
                                 ),
-                            selectedIndex = mainPagerState.selectedPage,
-                            onSelected = { index -> onTabClick(index, tabs[index]) },
-                            backdrop = glassBackdrop,
-                            tabsCount = tabs.size,
-                            isBlurEnabled = enableFloatingBottomBarBlur,
+                            horizontalArrangement = Arrangement.Center,
+                            verticalAlignment = Alignment.CenterVertically,
                         ) {
-                            tabs.forEachIndexed { index, tab ->
-                                val label = stringResource(tab.labelRes)
-                                FloatingBottomBarItem(
-                                    modifier = Modifier.defaultMinSize(minWidth = 76.dp),
-                                    selected = mainPagerState.selectedPage == index,
-                                    onClick = { onTabClick(index, tab) },
-                                ) {
-                                    val badge = navigationBadge(tab, updatesState.updates.size)
-                                    val icon: @Composable () -> Unit = {
-                                        Icon(
-                                            modifier = Modifier.size(22.dp),
-                                            imageVector = tab.icon,
-                                            contentDescription = null,
+                            FloatingBottomBar(
+                                selectedIndex = mainPagerState.selectedPage,
+                                onSelected = { index -> onTabClick(index, tabs[index]) },
+                                backdrop = glassBackdrop,
+                                tabsCount = tabs.size,
+                                isBlurEnabled = enableFloatingBottomBarBlur,
+                            ) {
+                                tabs.forEachIndexed { index, tab ->
+                                    val label = stringResource(tab.labelRes)
+                                    FloatingBottomBarItem(
+                                        modifier = Modifier.defaultMinSize(minWidth = 76.dp),
+                                        selected = mainPagerState.selectedPage == index,
+                                        onClick = { onTabClick(index, tab) },
+                                    ) {
+                                        val badge = navigationBadge(tab, updatesState.updates.size)
+                                        val icon: @Composable () -> Unit = {
+                                            Icon(
+                                                modifier = Modifier.size(22.dp),
+                                                imageVector = tab.icon,
+                                                contentDescription = null,
+                                            )
+                                        }
+                                        if (badge != null) {
+                                            BadgedBox(badge = { badge() }) { icon() }
+                                        } else {
+                                            icon()
+                                        }
+                                        Text(
+                                            text = label,
+                                            fontSize = 11.sp,
+                                            lineHeight = 14.sp,
+                                            fontWeight = FontWeight.Normal,
+                                            maxLines = 1,
+                                            softWrap = false,
+                                            overflow = TextOverflow.Ellipsis,
                                         )
                                     }
-                                    if (badge != null) {
-                                        BadgedBox(badge = { badge() }) { icon() }
-                                    } else {
-                                        icon()
-                                    }
-                                    Text(
-                                        text = label,
-                                        fontSize = 11.sp,
-                                        lineHeight = 14.sp,
-                                        fontWeight = FontWeight.Normal,
-                                        maxLines = 1,
-                                        softWrap = false,
-                                        overflow = TextOverflow.Ellipsis,
-                                    )
                                 }
                             }
+                            Spacer(Modifier.width(10.dp))
+                            SearchCircleButton(
+                                backdrop = glassBackdrop,
+                                onClick = { navigator.push(Route.SearchPage(keyword = "")) },
+                            )
                         }
                     }
                 }
@@ -398,25 +393,19 @@ fun MainPage(
     }
 }
 
-private fun HomePage.toTab(): MainTab = when (this) {
-    HomePage.TODAY -> MainTab.Apps
-    HomePage.UPDATES -> MainTab.Updates
-    HomePage.SEARCH -> MainTab.Search
-}
+private fun HomePage.toTab(): MainTab = MainTab.Apps
 
 private val MainTab.icon
     get() = when (this) {
         MainTab.Apps -> MiuixIcons.GridView
-        MainTab.Updates -> MiuixIcons.Update
-        MainTab.Search -> MiuixIcons.Search
+        MainTab.Github -> GithubMark
         MainTab.Profile -> PersonIcon
     }
 
 private val MainTab.labelRes
     get() = when (this) {
         MainTab.Apps -> Res.string.nav_apps
-        MainTab.Updates -> Res.string.nav_updates
-        MainTab.Search -> Res.string.nav_search
+        MainTab.Github -> Res.string.nav_github
         MainTab.Profile -> Res.string.nav_profile
     }
 
@@ -425,7 +414,7 @@ private fun navigationBadge(
     tab: MainTab,
     updateCount: Int,
 ): (@Composable () -> Unit)? {
-    if (!LocalEnableNavigationBadge.current || tab != MainTab.Updates || updateCount <= 0) return null
+    if (!LocalEnableNavigationBadge.current || tab != MainTab.Profile || updateCount <= 0) return null
     return {
         Badge {
             Text(updateCount.toString())

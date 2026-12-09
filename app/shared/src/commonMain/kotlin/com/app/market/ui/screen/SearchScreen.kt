@@ -103,6 +103,7 @@ fun SearchTab(
     onOpenDetail: (MarketAppInfo) -> Unit,
     isCurrentPage: Boolean = true,
     focusRequestId: Int = 0,
+    navigationIcon: @Composable () -> Unit = {},
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val downloadStates = viewModel.downloadStates.collectAsStateWithLifecycle()
@@ -186,6 +187,7 @@ fun SearchTab(
                     title = stringResource(Res.string.nav_search),
                     color = barColor,
                     scrollBehavior = scrollBehavior,
+                    navigationIcon = navigationIcon,
                     bottomContent = {
                         Row(
                             modifier = Modifier.fillMaxWidth(),

@@ -62,6 +62,14 @@ sealed interface Route : NavKey {
     @Serializable
     data object Favorites : Route
 
+    /** 搜索页（从底部栏右侧的搜索圆钮进入）。 */
+    @Serializable
+    data class SearchPage(val keyword: String = "") : Route
+
+    /** 应用更新页（从「我的」进入，独立整页）。 */
+    @Serializable
+    data object UpdatesPage : Route
+
     /** GitHub 开源专区（独立于商店来源体系）。 */
     @Serializable
     data object OpenSource : Route
