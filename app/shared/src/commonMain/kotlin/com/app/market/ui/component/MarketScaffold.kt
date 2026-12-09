@@ -50,6 +50,7 @@ import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.constrainHeight
 import androidx.compose.ui.unit.constrainWidth
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.compose.ui.util.fastFirst
 import androidx.compose.ui.util.fastRoundToInt
 import com.app.market.resources.Res
@@ -475,11 +476,29 @@ fun HidingMainTabScaffold(
     }
     val backdrop = rememberBlurBackdrop()
     val useProgressiveBlur = backdrop != null
+    // 悬浮顶栏那一行（不含状态栏）的高度，收起的标题和实底都按它对齐。
+    val statusBarHeight = with(density) { WindowInsets.statusBars.getTop(density).toDp() }
+    val collapsedBarHeight = statusBarHeight + 56.dp
 
     Scaffold(
         modifier = modifier,
         topBar = {
             Box {
+                // 顶栏收起后必须有一条实底，否则列表会从标题字底下穿过去，
+                // 看起来像两个标题叠在一起。透明度跟着收起进度走。
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(collapsedBarHeight + 18.dp)
+                        .graphicsLayer { alpha = scrollBehavior.state.collapsedFraction }
+                        .background(
+                            Brush.verticalGradient(
+                                0f to surfaceColor,
+                                (collapsedBarHeight.value / (collapsedBarHeight.value + 18f)) to surfaceColor,
+                                1f to surfaceColor.copy(alpha = 0f),
+                            )
+                        ),
+                )
                 TopAppBar(
                     title = "",
                     largeTitle = title,
@@ -487,6 +506,25 @@ fun HidingMainTabScaffold(
                     scrollBehavior = scrollBehavior,
                     actions = actions,
                 )
+                // 大标题收起后自己补一条小标题：TopAppBar 的 title 参数一给值，
+                // largeTitle 就不再展开，所以这里不交给它，改用跟着收起进度淡入的一行字。
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(collapsedBarHeight)
+                        .padding(top = statusBarHeight)
+                        .graphicsLayer { alpha = scrollBehavior.state.collapsedFraction },
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Text(
+                        text = title,
+                        color = MiuixTheme.colorScheme.onSurface,
+                        fontSize = 18.sp,
+                        fontWeight = FontWeight.Medium,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
                 if (useProgressiveBlur) {
                     Box(
                         modifier = Modifier

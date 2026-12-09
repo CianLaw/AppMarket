@@ -30,6 +30,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -160,10 +161,13 @@ fun AppsTab(
         val popular = remember(state.feed.items) { popularApps(state.feed.items) }
         LazyColumn(
             state = listState,
+            // 把滚动交给顶栏，大标题才会跟着收起；不接的话标题一直停在展开态，
+            // 内容就从它底下穿过去，看着像两个「应用」叠在一起。
             modifier = Modifier
                 .fillMaxSize()
                 .background(MiuixTheme.colorScheme.surface)
                 .then(backdropModifier)
+                .nestedScroll(scrollBehavior.nestedScrollConnection)
                 .edgeFade(MiuixTheme.colorScheme.surface, top = 6.dp, bottom = 26.dp),
             contentPadding = PaddingValues(
                 top = topPadding + PageVerticalPadding,
