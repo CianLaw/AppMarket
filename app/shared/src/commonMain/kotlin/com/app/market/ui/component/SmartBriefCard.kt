@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -28,6 +29,7 @@ import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.TextUnit
@@ -64,45 +66,93 @@ fun SmartBriefCard(
     extra: (@Composable () -> Unit)? = null,
 ) {
     var expanded by remember(brief.headline) { mutableStateOf(false) }
-    CollapsibleSection(
-        title = stringResource(Res.string.smart_brief_title),
-        icon = MiuixIcons.MindMap,
-        expanded = expanded,
-        onToggle = { expanded = !expanded },
-        modifier = modifier,
+    // 桌面宽屏下这一块只有一行字却横跨 940dp，空得发飘。
+    // 收起状态压成一条 36dp 的窄条（图标 + 标题 + 展开），点开才铺开三行。
+    val labelFontSize = 11.sp
+    val labelWidth = if (isChineseUi()) {
+        with(LocalDensity.current) { labelFontSize.toDp() * 3 + 2.dp }
+    } else {
+        96.dp
+    }
+    val arrowRotation by animateFloatAsState(
+        targetValue = if (expanded) -90f else 90f,
+        label = "smartBriefArrow",
+    )
+    Column(
+        modifier = modifier
+            .fillMaxWidth()
+            .padding(horizontal = 12.dp)
+            .clip(RoundedCornerShape(10.dp))
+            .background(MiuixTheme.colorScheme.onSurface.copy(alpha = 0.045f)),
     ) {
-        // 标签列按「三个汉字的实际宽度」算，而不是拍一个 54dp：
-        // 系统字体放大后 54dp 装不下「是什么」，会被折成两行。
-        val labelFontSize = 11.sp
-        val labelWidth = if (isChineseUi()) {
-            with(LocalDensity.current) { labelFontSize.toDp() * 3 + 2.dp }
-        } else {
-            96.dp
-        }
-        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            BriefLine(
-                label = stringResource(Res.string.brief_what),
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clickable { expanded = !expanded }
+                .padding(horizontal = 12.dp, vertical = 9.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Icon(
+                imageVector = MiuixIcons.MindMap,
+                contentDescription = null,
+                tint = MiuixTheme.colorScheme.primary,
+                modifier = Modifier.size(15.dp),
+            )
+            Spacer(Modifier.width(8.dp))
+            Text(
+                text = stringResource(Res.string.smart_brief_title),
+                color = MiuixTheme.colorScheme.onSurface,
+                fontSize = 12.sp,
+                fontWeight = FontWeight.Medium,
+                maxLines = 1,
+            )
+            Spacer(Modifier.width(10.dp))
+            Text(
                 text = brief.headline,
-                emphasis = true,
-                labelWidth = labelWidth,
-                labelSize = labelFontSize,
-            )
-            BriefLine(
-                label = stringResource(Res.string.brief_who),
-                text = brief.audience,
-                labelWidth = labelWidth,
-                labelSize = labelFontSize,
-            )
-            BriefLine(
-                label = stringResource(Res.string.brief_watch),
-                text = brief.caution,
                 color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-                labelWidth = labelWidth,
-                labelSize = labelFontSize,
+                fontSize = 11.5.sp,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f),
             )
-            if (extra != null) {
-                Spacer(Modifier.height(2.dp))
-                extra()
+            Spacer(Modifier.width(8.dp))
+            Icon(
+                imageVector = MiuixIcons.ChevronForward,
+                contentDescription = null,
+                tint = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                modifier = Modifier
+                    .size(15.dp)
+                    .rotate(arrowRotation),
+            )
+        }
+        if (expanded) {
+            Column(
+                verticalArrangement = Arrangement.spacedBy(10.dp),
+                modifier = Modifier.padding(start = 12.dp, end = 12.dp, bottom = 12.dp),
+            ) {
+                BriefLine(
+                    label = stringResource(Res.string.brief_what),
+                    text = brief.headline,
+                    emphasis = true,
+                    labelWidth = labelWidth,
+                    labelSize = labelFontSize,
+                )
+                BriefLine(
+                    label = stringResource(Res.string.brief_who),
+                    text = brief.audience,
+                    labelWidth = labelWidth,
+                    labelSize = labelFontSize,
+                )
+                BriefLine(
+                    label = stringResource(Res.string.brief_watch),
+                    text = brief.caution,
+                    color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                    labelWidth = labelWidth,
+                    labelSize = labelFontSize,
+                )
+                if (extra != null) {
+                    extra()
+                }
             }
         }
     }

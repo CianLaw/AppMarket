@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -58,6 +59,11 @@ import org.jetbrains.compose.resources.painterResource
 import org.koin.core.context.startKoin
 
 fun main() {
+    // macOS：整个 app（含系统标题栏）强制深色 Aqua。
+    // 不设的话标题栏跟着系统浅色走，变成一条浅蓝灰压在深色内容上，很割裂。
+    if (System.getProperty("os.name").orEmpty().contains("Mac")) {
+        System.setProperty("apple.awt.application.appearance", "NSAppearanceNameDarkAqua")
+    }
     DebugLogging.enabled = System.getProperty("appmarket.debug")?.toBooleanStrictOrNull() ?: false
     // 桌面端默认中文 + 深色：手机端用户就是用深色，电脑上突然一片白很割裂。
     // 只在本机还没选过主题（system）时落一次 dark，之后用户在设置里改就听用户的。
@@ -92,11 +98,18 @@ fun main() {
                 runCatching { koinApplication.koin.get<CoroutineScope>().cancel() }
                 exitApplication()
             },
-            undecorated = true,
-            resizable = true,
             title = "",
             icon = windowIcon,
         ) {
+            // macOS 原生做法：标题栏透明 + 内容延伸到标题栏，红绿灯浮在内容上。
+            // 这样既是系统窗口（可拖拽缩放、绿灯全屏），又不用忍受一条 28px 的实心标题栏。
+            LaunchedEffect(Unit) {
+                (window as? javax.swing.JFrame)?.rootPane?.let { rp ->
+                    rp.putClientProperty("apple.awt.fullWindowContent", true)
+                    rp.putClientProperty("apple.awt.transparentTitleBar", true)
+                    rp.putClientProperty("apple.awt.windowTitleVisible", false)
+                }
+            }
             // 窗口底色先铺一层，避免主题切到深色时四周还露白
             Box(
                 modifier = Modifier
@@ -104,8 +117,6 @@ fun main() {
                     .background(Color(0xFF0A0A0C)),
             ) {
                 App(fallbackColorMode = if (System.getProperty("appmarket.light") != null) "light" else "dark")
-                // 无边框窗口自己补：顶部可拖区 + 右上角三个圆点
-                WindowChrome()
             }
         }
     }

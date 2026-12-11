@@ -218,7 +218,8 @@ import kotlin.math.roundToInt
 import kotlin.time.Duration.Companion.milliseconds
 import com.app.market.ui.theme.AppRadius
 
-private val PREVIEW_ITEM_HEIGHT = 200.dp
+// 桌面端预览条高度：手机版 200dp 在宽屏下会撑掉小半屏，压到 148 让一排多露两张
+private val PREVIEW_ITEM_HEIGHT = 148.dp
 private val PROMOTION_PREVIEW_WIDTH = 256.dp
 private const val PORTRAIT_SCREENSHOT_RATIO = 5f / 9f
 private const val SCREENSHOT_RATIO_TIMEOUT_MS = 5_000L
@@ -923,7 +924,7 @@ private fun DetailSpecBar(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(vertical = 12.dp),
+                .padding(vertical = 8.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             SpecCell(version, versionLabel, Modifier.weight(1f))
@@ -958,8 +959,8 @@ private fun SpecCell(value: String, label: String, modifier: Modifier = Modifier
         Text(
             text = value,
             color = MiuixTheme.colorScheme.onSurface,
-            fontSize = 14.sp,
-            lineHeight = 18.sp,
+            fontSize = 13.sp,
+            lineHeight = 17.sp,
             fontWeight = FontWeight.Medium,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
@@ -967,8 +968,8 @@ private fun SpecCell(value: String, label: String, modifier: Modifier = Modifier
         Text(
             text = label,
             color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-            fontSize = 11.sp,
-            lineHeight = 14.sp,
+            fontSize = 10.5.sp,
+            lineHeight = 13.sp,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
         )
@@ -1477,47 +1478,31 @@ private fun IntroductionSummary(
     var expanded by remember(text) { mutableStateOf(false) }
     var hasVisualOverflow by remember(text) { mutableStateOf(false) }
     val descriptionStyle = MiuixTheme.textStyles.paragraph.copy(lineHeight = 22.sp)
-    Box(
+    // 不再套一张带底色和阴影的 Card：深色下那块发亮的底板比正文还抢眼，
+    // 直接让文字落在页面背景上，和上面的标题、规格条同一层级。
+    Column(
         modifier = Modifier
-            .padding(horizontal = 12.dp)
+            .padding(horizontal = 24.dp)
             .fillMaxWidth(),
     ) {
-        Card(
-            Modifier
-                .fillMaxWidth()
-                // 简介块是最常看的一块平面，加一层柔和外阴影 + 顶部高光，别让它贴在背景上
-                .dropShadow(
-                    shape = RoundedCornerShape(AppRadius.card),
-                    shadow = androidx.compose.ui.graphics.shadow.Shadow(
-                        radius = 14.dp,
-                        color = androidx.compose.ui.graphics.Color.Black,
-                        alpha = 0.22f,
-                    ),
-                ),
-            insideMargin = PaddingValues(16.dp),
-            cornerRadius = AppRadius.card,
-        ) {
-            Column(Modifier.fillMaxWidth()) {
-                Text(
-                    text = text,
-                    modifier = Modifier.fillMaxWidth(),
-                    color = MiuixTheme.colorScheme.onSurface,
-                    style = descriptionStyle,
-                    maxLines = if (expanded) Int.MAX_VALUE else 3,
-                    overflow = TextOverflow.Ellipsis,
-                    onTextLayout = { result ->
-                        if (!expanded) hasVisualOverflow = result.hasVisualOverflow
-                    },
-                )
-                // 「展开/收起」放在正文下方独立一行：不再压住最后一行文字
-                if (hasVisualOverflow) {
-                    SectionToggle(
-                        expanded = expanded,
-                        onToggle = { expanded = !expanded },
-                        modifier = Modifier.padding(top = 4.dp),
-                    )
-                }
-            }
+        Text(
+            text = text,
+            modifier = Modifier.fillMaxWidth(),
+            color = MiuixTheme.colorScheme.onSurface.copy(alpha = 0.86f),
+            style = descriptionStyle,
+            maxLines = if (expanded) Int.MAX_VALUE else 4,
+            overflow = TextOverflow.Ellipsis,
+            onTextLayout = { result ->
+                if (!expanded) hasVisualOverflow = result.hasVisualOverflow
+            },
+        )
+        // 「展开/收起」放在正文下方独立一行：不再压住最后一行文字
+        if (hasVisualOverflow) {
+            SectionToggle(
+                expanded = expanded,
+                onToggle = { expanded = !expanded },
+                modifier = Modifier.padding(top = 4.dp),
+            )
         }
     }
 }
@@ -1576,10 +1561,10 @@ private fun AppDetailHeading(
     }
     Row(
         modifier = Modifier
-            .padding(top = 12.dp)
+            .padding(top = 10.dp)
             .padding(horizontal = 12.dp)
             .height(IntrinsicSize.Min),
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
+        horizontalArrangement = Arrangement.spacedBy(14.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         SaveableImageBox(
@@ -1590,22 +1575,20 @@ private fun AppDetailHeading(
             AppIcon(
                 url = detail.app.icon,
                 contentDescription = appDisplayName(detail.app.displayName, detail.app.source),
-                size = 96.dp,
+                size = 76.dp,
             )
         }
         Column(
-            modifier = Modifier
-                .weight(1f, fill = false)
-                .fillMaxHeight(),
-            verticalArrangement = Arrangement.SpaceBetween,
+            modifier = Modifier.weight(1f, fill = false),
+            verticalArrangement = Arrangement.spacedBy(7.dp),
             horizontalAlignment = Alignment.Start,
         ) {
-            Column {
+            Column(verticalArrangement = Arrangement.spacedBy(1.dp)) {
                 Text(
                     text = appDisplayName(detail.app.displayName, detail.app.source),
                     modifier = Modifier.basicMarquee(iterations = Int.MAX_VALUE),
                     color = MiuixTheme.colorScheme.onSurface,
-                    style = MiuixTheme.textStyles.title2.copy(lineHeight = 30.sp),
+                    style = MiuixTheme.textStyles.title2.copy(lineHeight = 27.sp),
                     maxLines = 1,
                 )
                 Text(
@@ -1639,7 +1622,7 @@ private fun AppDetailHeading(
                     onResumeDownload = onResumeDownload,
                     onInstallDownloaded = onInstallDownloaded,
                     onCancel = onCancel,
-                    minHeight = 32.dp,
+                    minHeight = 40.dp,
                 )
                 DetailMoreMenu(
                     canOpenOtherAppStore = canOpenOtherAppStore,

@@ -689,7 +689,8 @@ private fun DesktopCategoryRail(
             text = stringResource(Res.string.nav_apps),
             fontSize = 11.sp,
             color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-            modifier = Modifier.padding(start = 10.dp, top = 8.dp, bottom = 10.dp),
+            // 标题栏透明后红绿灯浮在左上角，这里让出安全区，别被压住
+            modifier = Modifier.padding(start = 8.dp, top = 40.dp, bottom = 8.dp),
         )
         HomeCategories.forEach { spec ->
             val title = stringResource(spec.label)
@@ -701,18 +702,18 @@ private fun DesktopCategoryRail(
                         if (spec.keyword == WALLPAPER_CATEGORY_KEY) onWallpaper()
                         else onCategory(title, spec.keyword)
                     }
-                    .padding(horizontal = 10.dp, vertical = 8.dp),
+                    .padding(horizontal = 8.dp, vertical = 6.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Box(
                     modifier = Modifier
-                        .size(24.dp)
-                        .clip(RoundedCornerShape(7.dp))
+                        .size(22.dp)
+                        .clip(RoundedCornerShape(6.dp))
                         .background(spec.tint),
                     contentAlignment = Alignment.Center,
                 ) {
                     Icon(
-                        modifier = Modifier.size(14.dp),
+                        modifier = Modifier.size(13.dp),
                         imageVector = spec.icon,
                         contentDescription = null,
                         tint = Color(0xFF1B1B1F),

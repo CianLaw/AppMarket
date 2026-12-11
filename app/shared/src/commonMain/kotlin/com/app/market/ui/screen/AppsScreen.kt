@@ -224,12 +224,12 @@ fun AppsTab(
                     SectionTitle(stringResource(Res.string.apps_popular))
                 }
                 if (isWideScreen) {
-                    // 桌面宽屏：手机那种一行一列的列表在 1240px 上会拉出一条长得离谱的行，
-                    // 改成三列卡片网格，用足横向空间。
-                    items(items = stream.apps.chunked(3), key = { "wide-${it.first().packageName}" }) { row ->
+                    // 桌面宽屏：三列在 1240px 下每张卡被拉得很长、一屏只放得下三行多；
+                    // 改四列 + 更紧的行距，同样的窗口能多看到近一倍的 App。
+                    items(items = stream.apps.chunked(4), key = { "wide-${it.first().packageName}" }) { row ->
                         Row(
-                            modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp),
-                            horizontalArrangement = Arrangement.spacedBy(12.dp),
+                            modifier = Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 3.dp),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
                         ) {
                             row.forEach { app ->
                                 WideAppCard(
@@ -238,8 +238,8 @@ fun AppsTab(
                                     onClick = { onClickApp(app) },
                                 )
                             }
-                            // 最后一行不满三列时用空位撑住，卡片宽度才不会跳
-                            repeat(3 - row.size) { Spacer(Modifier.weight(1f)) }
+                            // 最后一行不满四列时用空位撑住，卡片宽度才不会跳
+                            repeat(4 - row.size) { Spacer(Modifier.weight(1f)) }
                         }
                     }
                 } else {
@@ -443,38 +443,40 @@ private fun WideAppCard(
 ) {
     Row(
         modifier = modifier
-            .clip(RoundedCornerShape(16.dp))
+            .clip(RoundedCornerShape(11.dp))
             .background(MiuixTheme.colorScheme.onSurface.copy(alpha = 0.05f))
             .clickable(onClick = onClick)
-            .padding(horizontal = 14.dp, vertical = 12.dp),
+            .padding(horizontal = 10.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         // 外层再套一层固定尺寸：个别图标加载失败时 AppAsyncImage 会按原始尺寸撑开，
         // 单张卡片突然比其他高一截（真跑时在第 2 行遇到过），这里兜住。
         Box(
-            modifier = Modifier.size(44.dp).clip(RoundedCornerShape(12.dp)),
+            modifier = Modifier.size(38.dp).clip(RoundedCornerShape(10.dp)),
             contentAlignment = Alignment.Center,
         ) {
             AppIcon(
                 url = app.icon,
                 contentDescription = app.displayName,
-                size = 44.dp,
+                size = 38.dp,
             )
         }
-        Spacer(Modifier.width(12.dp))
+        Spacer(Modifier.width(9.dp))
         Column(Modifier.weight(1f)) {
             Text(
                 text = app.displayName,
                 color = MiuixTheme.colorScheme.onSurface,
-                fontSize = 13.sp,
+                fontSize = 12.5.sp,
+                lineHeight = 16.sp,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
-            Spacer(Modifier.height(3.dp))
+            Spacer(Modifier.height(1.dp))
             Text(
                 text = if (app.ratingScore > 0) "★ ${formatRatingScore(app.ratingScore)}" else "",
                 color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-                fontSize = 11.sp,
+                fontSize = 10.5.sp,
+                lineHeight = 13.sp,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
