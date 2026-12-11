@@ -4,8 +4,9 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>万象集 · 一个不吵的 Android 应用商店</title>
-<link rel="icon" type="image/png" href="img/GG98hZswax.png">
-<link rel="apple-touch-icon" href="img/GG98hZswax.png">
+<link rel="icon" type="image/png" href="favicon.png">
+<link rel="preload" as="image" href="img/HC8LqOhO00.webp" fetchpriority="high">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
 <meta name="description" content="多源聚合的应用商店。没有开屏广告，没有推送，界面是一层深色玻璃。开源，可自建。">
 <link rel="stylesheet" href="https://miaoda.feishu.cn/fonts/css2?family=Noto+Sans+SC:wght@300;400;500;700;900&family=JetBrains+Mono:wght@400;500&display=swap">
 <style>
@@ -46,7 +47,7 @@ body::before{content:"";position:fixed;inset:0;pointer-events:none;z-index:0;bac
 .bar.on{background:rgba(11,11,16,.72);-webkit-backdrop-filter:saturate(180%) blur(24px);backdrop-filter:saturate(180%) blur(24px);border-bottom-color:var(--line)}
 .bar-in{width:min(1240px,calc(100% - 96px));margin:0 auto;height:74px;display:flex;align-items:center;gap:40px}
 .logo{display:flex;align-items:center;gap:11px;font-weight:500;font-size:15.5px}
-.logo i{width:28px;height:28px;border-radius:8px;display:block;background:url(img/GG98hZswax.png) center/cover no-repeat;box-shadow:0 6px 18px -6px rgba(255,90,43,.65),inset 0 0 0 1px rgba(255,255,255,.12)}
+.logo i{width:28px;height:28px;border-radius:8px;display:block;background:url(img/GG98hZswax.webp) center/cover no-repeat;box-shadow:0 6px 18px -6px rgba(255,90,43,.65),inset 0 0 0 1px rgba(255,255,255,.12)}
 .nav{display:flex;gap:6px;margin-left:auto;font-size:13.5px;color:var(--ink-2)}
 .nav a{position:relative;padding:14px 13px;transition:color .2s}
 .nav a:hover{color:var(--ink)}
@@ -337,7 +338,7 @@ body.lit .spotlight{opacity:1}
 <main id="top">
 
   <section class="hero">
-    <div class="hero-bg" id="heroBg"><img src="img/HC8LqOhO00.jpg" alt="一块在暗场里折射出橙光的厚玻璃"></div>
+    <div class="hero-bg" id="heroBg"><img src="img/HC8LqOhO00.webp" alt="一块在暗场里折射出橙光的厚玻璃" fetchpriority="high" decoding="async"></div>
     <div class="hero-in">
       <div class="hero-h">
         <div class="kicker"><b></b>Android · 开源 · 2.9.46</div>
@@ -350,9 +351,9 @@ body.lit .spotlight{opacity:1}
         </div>
       </div>
       <div class="phones">
-        <figure class="ph l"><img src="img/mtVvwqODtw.png" alt="首页：今日推荐与玻璃底栏"></figure>
-        <figure class="ph c"><img src="img/LRz1kiTyMb.jpg" alt="应用页：分类入口、热门应用与底部玻璃导航"></figure>
-        <figure class="ph r"><img src="img/IS9se8Ta0N.jpg" alt="开源专区：GitHub 仓库雷达与分类筛选"></figure>
+        <figure class="ph l"><img src="img/mtVvwqODtw.webp" alt="首页：今日推荐与玻璃底栏" decoding="async"></figure>
+        <figure class="ph c"><img src="img/LRz1kiTyMb.webp" alt="应用页：分类入口、热门应用与底部玻璃导航" decoding="async"></figure>
+        <figure class="ph r"><img src="img/IS9se8Ta0N.webp" alt="开源专区：GitHub 仓库雷达与分类筛选" decoding="async"></figure>
       </div>
     </div>
   <a class="scrollcue" href="#what">SCROLL<i></i></a>
@@ -381,7 +382,7 @@ body.lit .spotlight{opacity:1}
       </div>
       <div class="wall">
         <article class="card rv">
-          <div class="frame"><img src="img/tiTravuvV2.jpg" alt="首页：分类栏与推荐应用列表"></div>
+          <div class="frame"><img src="img/tiTravuvV2.webp" alt="首页：分类栏与推荐应用列表" loading="lazy" decoding="async"></div>
           <div class="body">
             <h3>多源合并</h3>
             <p>八个源并行查，按包名去重，同款只出现一次，取最新版本而不是先到先得。</p>
@@ -389,7 +390,7 @@ body.lit .spotlight{opacity:1}
           </div>
         </article>
         <article class="card rv">
-          <div class="frame"><img src="img/sF6dAvl9Iz.jpg" alt="开源专区：仓库列表与分类标签"></div>
+          <div class="frame"><img src="img/sF6dAvl9Iz.webp" alt="开源专区：仓库列表与分类标签" loading="lazy" decoding="async"></div>
           <div class="body">
             <h3>开源专区</h3>
             <p>按 topic 拉 GitHub 上的 Android 项目，20 个技术分类，认得出哪个仓库真发了 APK。</p>
@@ -397,7 +398,7 @@ body.lit .spotlight{opacity:1}
           </div>
         </article>
         <article class="card rv">
-          <div class="frame"><img src="img/uuhwDII7At.jpg" alt="我的页：下载、安装与更新"></div>
+          <div class="frame"><img src="img/uuhwDII7At.webp" alt="我的页：下载、安装与更新" loading="lazy" decoding="async"></div>
           <div class="body">
             <h3>下载、装、更新</h3>
             <p>后台下载有常驻通知，断网能续，装完自动删包；新版本在应用内直接更新。</p>
@@ -472,7 +473,7 @@ body.lit .spotlight{opacity:1}
   <div class="wrap">
     <div class="foot">
       <div class="foot-brand">
-        <div class="mk"><img src="img/GG98hZswax.png" alt="万象集图标">万象集</div>
+        <div class="mk"><img src="img/GG98hZswax.webp" alt="万象集图标" width="32" height="32" loading="lazy" decoding="async">万象集</div>
         <p>开源 Android 应用商店，基于 AppMarket 二次开发。八个源并行查，按包名合并去重。没有开屏广告，没有推送，也没有猜你喜欢。</p>
       </div>
       <div class="foot-col">
