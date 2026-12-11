@@ -1,0 +1,574 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>万象集 · 一个不吵的 Android 应用商店</title>
+<link rel="icon" type="image/png" href="https://aka.doubaocdn.com/s/GG98hZswax">
+<link rel="apple-touch-icon" href="https://aka.doubaocdn.com/s/GG98hZswax">
+<meta name="description" content="多源聚合的应用商店。没有开屏广告，没有推送，界面是一层深色玻璃。开源，可自建。">
+<link rel="stylesheet" href="https://miaoda.feishu.cn/fonts/css2?family=Noto+Sans+SC:wght@300;400;500;700;900&family=JetBrains+Mono:wght@400;500&display=swap">
+<style>
+/* 底色 #0B0B10 / 世界 #16161D / 强调 #FF5A2B（取自图标渐变）
+   字阶 116 → 44 → 16.5，断崖 7×　圆角 30/18/10/999 */
+:root{
+  --canvas:#0B0B10;
+  --world:#16161D;
+  --world-2:#1C1C25;
+  --accent:#FF5A2B;
+  --ink:#EDEDF1;
+  --ink-2:#9C9CA8;
+  --ink-3:#646471;
+  --line:rgba(237,237,241,.09);
+  --line-2:rgba(237,237,241,.16);
+  --display:clamp(44px,9.6vw,116px);
+  --h2:clamp(23px,4.6vw,44px);
+  --h3:20px;
+  --body:16.5px;
+  --shell:30px;
+  --card:18px;
+  --ctrl:10px;
+  --pill:999px;
+  --shadow-dark:0 40px 90px -40px rgba(0,0,0,.95),0 10px 26px -12px rgba(0,0,0,.7),inset 0 1px 0 rgba(255,255,255,.08);
+  --ease:cubic-bezier(.22,.68,0,1);
+}
+*{margin:0;padding:0;box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
+body{background:var(--canvas);color:var(--ink);font-family:"Noto Sans SC",-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;font-weight:400;font-size:var(--body);line-height:1.75;-webkit-font-smoothing:antialiased;overflow-x:hidden}
+img{display:block;max-width:100%}
+a{color:inherit;text-decoration:none}
+::selection{background:rgba(255,90,43,.32)}
+body::before{content:"";position:fixed;inset:0;pointer-events:none;z-index:0;background:radial-gradient(1200px 640px at 78% -10%,rgba(255,90,43,.10),transparent 62%),radial-gradient(900px 720px at 6% 14%,rgba(96,120,200,.07),transparent 60%)}
+.wrap{width:min(1240px,calc(100% - 96px));margin:0 auto;position:relative;z-index:2}
+
+/* ── 顶栏 ─────────────────────────────── */
+.bar{position:sticky;top:0;z-index:60;border-bottom:1px solid transparent;transition:background .3s var(--ease),border-color .3s var(--ease)}
+.bar.on{background:rgba(11,11,16,.72);-webkit-backdrop-filter:saturate(180%) blur(24px);backdrop-filter:saturate(180%) blur(24px);border-bottom-color:var(--line)}
+.bar-in{width:min(1240px,calc(100% - 96px));margin:0 auto;height:74px;display:flex;align-items:center;gap:40px}
+.logo{display:flex;align-items:center;gap:11px;font-weight:500;font-size:15.5px}
+.logo i{width:28px;height:28px;border-radius:8px;display:block;background:url(https://aka.doubaocdn.com/s/GG98hZswax) center/cover no-repeat;box-shadow:0 6px 18px -6px rgba(255,90,43,.65),inset 0 0 0 1px rgba(255,255,255,.12)}
+.nav{display:flex;gap:6px;margin-left:auto;font-size:13.5px;color:var(--ink-2)}
+.nav a{position:relative;padding:14px 13px;transition:color .2s}
+.nav a:hover{color:var(--ink)}
+.nav a::after{content:"";position:absolute;left:13px;right:13px;bottom:8px;height:1px;background:var(--accent);transform:scaleX(0);transform-origin:left;transition:transform .32s var(--ease)}
+.nav a:hover::after{transform:scaleX(1)}
+.cta-sm{display:inline-flex;align-items:center;height:38px;padding:0 20px;border-radius:var(--pill);font-size:13px;font-weight:500;background:var(--accent);color:#140800;box-shadow:0 10px 26px -10px rgba(255,90,43,.75),inset 0 1px 0 rgba(255,255,255,.35);transition:transform .22s var(--ease),box-shadow .22s}
+.cta-sm:hover{transform:translateY(-1px);box-shadow:0 16px 34px -12px rgba(255,90,43,.85),inset 0 1px 0 rgba(255,255,255,.4)}
+.cta-sm:active{transform:scale(.97)}
+
+/* ── 首屏：居中大标题 + 三机扇形 ─────────── */
+.hero{position:relative;overflow:hidden;min-height:min(700px,82svh);display:flex;flex-direction:column}
+.hero::after{content:"";position:absolute;left:0;right:0;bottom:0;height:200px;z-index:4;pointer-events:none;background:linear-gradient(180deg,transparent 0%,rgba(11,11,16,.45) 44%,rgba(11,11,16,.86) 78%,var(--canvas) 100%)}
+.hero-bg{position:absolute;inset:-10% 0 -10% 0;z-index:0;will-change:transform}
+.hero-bg img{width:100%;height:100%;object-fit:cover;object-position:52% 64%;filter:saturate(1.05) brightness(.46) blur(2px);transform:scale(1.04)}
+.hero-bg::after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,rgba(11,11,16,.97) 0%,rgba(11,11,16,.82) 20%,rgba(11,11,16,.44) 42%,rgba(11,11,16,.3) 60%,rgba(11,11,16,.7) 86%,var(--canvas) 99%),radial-gradient(104% 66% at 50% 24%,transparent 0%,rgba(11,11,16,.5) 64%,rgba(11,11,16,.9) 100%)}
+.hero-in{position:relative;z-index:3;width:min(1240px,calc(100% - 96px));margin:0 auto;display:flex;flex-direction:column;align-items:center;padding:40px 0 0;flex:1;min-height:0}
+.hero-h{display:flex;flex-direction:column;align-items:center;text-align:center;width:100%}
+.kicker{display:inline-flex;align-items:center;gap:9px;font-family:"JetBrains Mono",monospace;font-size:11.5px;letter-spacing:.16em;color:var(--ink-2);text-transform:uppercase;margin-bottom:26px}
+.kicker b{width:6px;height:6px;border-radius:50%;background:var(--accent);box-shadow:0 0 14px var(--accent)}
+h1{font-size:clamp(42px,7.5vw,104px);font-weight:900;line-height:1;letter-spacing:-.025em;font-synthesis:none;-webkit-font-smoothing:antialiased;text-align:center;white-space:nowrap}
+h1 span{color:var(--accent)}
+.hero-sub{margin-top:20px;max-width:42ch;font-size:16px;line-height:1.85;color:var(--ink-2);font-weight:300;text-align:center}
+.hero-acts{display:flex;align-items:center;justify-content:center;gap:12px;margin-top:28px;flex-wrap:wrap}
+.btn{display:inline-flex;align-items:center;gap:10px;height:52px;padding:0 26px;border-radius:var(--ctrl);font-size:14.5px;font-weight:500;transition:transform .22s var(--ease),background .2s,box-shadow .22s}
+.btn-solid{background:var(--accent);color:#140800;box-shadow:0 16px 40px -16px rgba(255,90,43,.9),inset 0 1px 0 rgba(255,255,255,.4)}
+.btn-solid:hover{transform:translateY(-2px)}
+.btn-line{border:1px solid var(--line-2);color:var(--ink);background:rgba(255,255,255,.03)}
+.btn-line:hover{background:rgba(255,255,255,.07);transform:translateY(-2px)}
+.btn small{font-size:12px;opacity:.62;font-weight:400}
+
+/* 底部一排数据 */
+.metrics{position:relative;z-index:5;width:min(1240px,calc(100% - 96px));margin:0 auto;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));border-top:1px solid var(--line);border-bottom:1px solid var(--line);background:rgba(11,11,16,.3);backdrop-filter:blur(14px)}
+.metrics div{position:relative;padding:24px 12px 26px;text-align:center;font-size:12px;color:var(--ink-3);letter-spacing:.04em}
+.metrics div+div::before{content:"";position:absolute;left:0;top:24px;bottom:26px;width:1px;background:var(--line)}
+.metrics b{display:block;font-size:29px;font-weight:600;color:var(--ink);letter-spacing:-.02em;line-height:1.15;margin-bottom:6px}
+
+/* 三机扇形：中间正、两侧倾斜下沉，底部溢出 */
+.phones{display:flex;justify-content:center;align-items:flex-end;gap:0;position:relative;margin-top:auto;padding-top:26px;margin-bottom:-74px}
+.phones::before{content:"";position:absolute;bottom:-70px;left:50%;transform:translateX(-50%);width:min(640px,92vw);height:200px;background:radial-gradient(50% 50% at 50% 50%,rgba(255,90,43,.16),transparent 72%);filter:blur(26px);z-index:0;pointer-events:none}
+.ph{width:206px;border-radius:28px;overflow:hidden;background:#05050A;border:1px solid rgba(255,255,255,.13);box-shadow:var(--shadow-dark);position:relative;flex:0 0 auto;aspect-ratio:1/2.12}
+.ph::after{content:"";position:absolute;inset:0;border-radius:28px;pointer-events:none;background:linear-gradient(160deg,rgba(255,255,255,.14),transparent 26%,transparent 74%,rgba(255,255,255,.05))}
+.ph img{width:100%;height:100%;object-fit:cover;object-position:top center}
+.ph.c{width:236px;z-index:3;transform:translateY(-24px)}
+.ph.l,.ph.r{width:178px;z-index:1;transform:translateY(6px)}
+.ph.l{transform:translateY(6px) rotate(-7deg);margin-right:-16px}
+.ph.r{transform:translateY(6px) rotate(7deg);margin-left:-16px}
+
+/* ── 能力横条 ─────────────────────────── */
+.strip{border-top:1px solid var(--line);border-bottom:1px solid var(--line);overflow:hidden;background:rgba(255,255,255,.015)}
+.strip-in{display:flex;gap:0;width:max-content;animation:slide 46s linear infinite}
+.strip span{display:inline-flex;align-items:center;gap:16px;padding:16px 26px;font-family:"JetBrains Mono",monospace;font-size:11.5px;letter-spacing:.16em;color:var(--ink-3);text-transform:uppercase;white-space:nowrap}
+.strip span::after{content:"";width:4px;height:4px;border-radius:50%;background:rgba(255,90,43,.55)}
+@keyframes slide{from{transform:translate3d(0,0,0)}to{transform:translate3d(-50%,0,0)}}
+
+/* ── 通用段 ───────────────────────────── */
+section{position:relative;z-index:2}
+.pad{padding:104px 0}
+.eyebrow{display:flex;align-items:center;gap:14px;margin-bottom:14px;font-family:"JetBrains Mono",monospace;font-size:11px;letter-spacing:.18em;color:var(--ink-3);text-transform:uppercase}
+.eyebrow::after{content:"";flex:1;height:1px;background:var(--line)}
+.head{display:flex;align-items:flex-end;justify-content:space-between;gap:56px;margin-bottom:46px;flex-wrap:wrap}
+.head h2{font-size:var(--h2);font-weight:500;line-height:1.24;letter-spacing:-.01em;max-width:15em}
+.head p{max-width:40ch;font-size:15px;line-height:1.9;color:var(--ink-2);font-weight:300;padding-bottom:6px}
+
+/* ── 三列卡片墙 ───────────────────────── */
+.wall{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:22px}
+.wall>*,.card,.card .frame,.card .frame img,.phones,.ph,.ph img,.hero-in>*{min-width:0}
+.card{background:var(--world);border:1px solid var(--line);border-radius:var(--card);overflow:hidden;display:flex;flex-direction:column;transition:transform .5s var(--ease),border-color .3s,background .3s}
+.card:hover{transform:translateY(-4px);border-color:var(--line-2);background:var(--world-2)}
+.card .frame{position:relative;aspect-ratio:16/10;overflow:hidden;background:#05050A;border-bottom:1px solid var(--line)}
+.card .frame img{width:100%;height:100%;object-fit:cover;object-position:center top;display:block}
+.card:hover .frame img{transform:scale(1.04)}
+.card .frame::after{content:"";position:absolute;inset:0;pointer-events:none;background:linear-gradient(180deg,rgba(11,11,16,.14),rgba(11,11,16,0) 46%,rgba(11,11,16,.62))}
+.card .body{padding:22px 24px 26px;display:flex;flex-direction:column;gap:9px;flex:1;min-width:0}
+.card h3{font-size:var(--h3);font-weight:500;letter-spacing:0;overflow-wrap:anywhere}
+.card p{font-size:14px;line-height:1.8;color:var(--ink-2);font-weight:300;overflow-wrap:anywhere}
+.card .tag{margin-top:auto;padding-top:16px;font-family:"JetBrains Mono",monospace;font-size:10.5px;letter-spacing:.14em;color:var(--ink-3);text-transform:uppercase}
+.card.wide{grid-column:span 2;flex-direction:row;align-items:center;gap:38px;padding:38px}
+.card.wide .frame{width:196px;flex:0 0 196px;height:404px;border:1px solid rgba(255,255,255,.13);border-radius:14px;box-shadow:0 26px 50px -26px rgba(0,0,0,.95)}
+.card.wide .body{width:auto;flex:1;justify-content:center;padding:0}
+.card.accent{background:linear-gradient(150deg,#FF6B3A,#FF5A2B 42%,#D6431A);border-color:transparent;justify-content:space-between;padding:34px 32px;color:#1A0A03}
+.card.accent h3{font-size:26px;font-weight:900;line-height:1.16;letter-spacing:-.01em;color:#160700}
+.card.accent p{color:rgba(22,7,0,.72);font-size:14px;font-weight:400}
+.card.accent .tag{color:rgba(22,7,0,.55)}
+
+/* ── 全出血大横幅 ─────────────────────── */
+.banner{position:relative;overflow:hidden;min-height:520px;display:flex;align-items:center;margin:0}
+.banner-bg{position:absolute;inset:0}
+.banner-bg img{width:100%;height:100%;object-fit:cover;object-position:center 46%;opacity:.72}
+.banner-bg::after{content:"";position:absolute;inset:0;background:linear-gradient(90deg,var(--canvas) 4%,rgba(11,11,16,.6) 44%,rgba(11,11,16,.28) 72%,rgba(11,11,16,.86) 100%),linear-gradient(180deg,var(--canvas) 0%,rgba(11,11,16,0) 26%,rgba(11,11,16,0) 70%,var(--canvas) 100%)}
+.banner-in{position:relative;z-index:2;width:min(1240px,calc(100% - 96px));margin:0 auto;padding:96px 0}
+.banner blockquote{font-size:clamp(30px,4vw,58px);font-weight:900;line-height:1.16;letter-spacing:-.015em;max-width:19ch}
+.banner blockquote i{font-style:normal;color:var(--accent)}
+.banner .who{margin-top:28px;font-family:"JetBrains Mono",monospace;font-size:11.5px;letter-spacing:.14em;color:var(--ink-3);text-transform:uppercase}
+
+/* ── 下载 ─────────────────────────────── */
+.dl{border:1px solid var(--line);border-radius:var(--shell);padding:60px 56px;background:linear-gradient(158deg,var(--world),#101019 58%,#0C0C12);position:relative;overflow:hidden;box-shadow:inset 0 1px 0 rgba(255,255,255,.055)}
+.dl::after{content:"";position:absolute;inset:-46% -12% auto auto;width:560px;height:560px;background:radial-gradient(circle,rgba(255,90,43,.18),transparent 62%);pointer-events:none}
+.dl-grid{display:grid;grid-template-columns:minmax(0,300px) minmax(0,1fr);gap:56px;position:relative;z-index:2}
+.dl-app{display:flex;align-items:center;gap:16px}
+.dl-app img{width:72px;height:72px;border-radius:18px;box-shadow:0 12px 28px -10px rgba(255,90,43,.7),inset 0 0 0 1px rgba(255,255,255,.14)}
+.ver{font-size:64px;font-weight:900;line-height:.92;letter-spacing:-.02em}
+.ver i{display:block;margin-top:12px;font-style:normal;font-size:11.5px;font-weight:400;color:var(--ink-3);letter-spacing:.14em;font-family:"JetBrains Mono",monospace}
+.ver-sub{margin-top:20px;font-size:12.5px;line-height:1.9;color:var(--ink-3);font-family:"JetBrains Mono",monospace}
+.dl-acts{display:flex;gap:10px;margin-top:30px;flex-wrap:wrap}
+.dl-acts .btn{height:46px;padding:0 22px;font-size:13.5px}
+.log{display:grid;grid-auto-flow:column;grid-template-rows:repeat(3,auto);grid-template-columns:1fr 1fr;gap:0 40px;border-top:1px solid var(--line);padding-top:26px}
+.log div{display:flex;gap:14px;padding:10px 0;font-size:13.5px;line-height:1.7;color:var(--ink-2);font-weight:300;border-bottom:1px solid rgba(237,237,241,.05)}
+.log b{font-family:"JetBrains Mono",monospace;font-size:10.5px;color:var(--accent);padding-top:3px;font-weight:400;flex:0 0 auto}
+.dl-note{margin-top:24px;font-size:11.5px;color:var(--ink-3);line-height:1.9;position:relative;z-index:2}
+
+/* ── 页脚 ─────────────────────────────── */
+footer{border-top:1px solid var(--line);padding:52px 0 64px;margin-top:24px}
+.foot{display:flex;justify-content:space-between;gap:32px;flex-wrap:wrap;font-size:13px;color:var(--ink-3)}
+.foot-links{display:flex;gap:6px}
+.foot-links a{padding:10px 12px;transition:color .2s}
+.foot-links a:hover{color:var(--ink)}
+
+.rv{opacity:0;transform:translateY(24px);transition:opacity .9s var(--ease),transform .9s var(--ease)}
+.rv.in{opacity:1;transform:none}
+
+@media (max-width:1180px){
+  .ph{width:218px}.ph.c{width:230px}.ph.l,.ph.r{width:184px}
+  .wall{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .card.wide{grid-column:span 2}
+}
+@media (max-width:980px){
+  .wrap,.bar-in,.hero-in,.banner-in,.metrics{width:calc(100% - 36px)}
+  .nav{display:none}
+  .bar-in{height:62px;gap:16px}
+  .hero{min-height:0;padding:26px 0 0}
+  .hero-in{padding:0;gap:0}
+  h1{font-size:clamp(36px,10vw,52px);line-height:1;white-space:normal}
+  h1 span{display:block}
+  .kicker{margin-bottom:18px;font-size:10.5px;letter-spacing:.12em}
+  .hero-sub{margin-top:18px;font-size:15px;line-height:1.8;max-width:100%}
+  .hero-acts{margin-top:24px;gap:10px}
+  .btn{height:46px;padding:0 20px;font-size:13.5px}
+  .metrics{grid-template-columns:1fr 1fr}
+  .metrics div{padding:18px 8px 20px;font-size:11px}
+  .metrics div+div::before{display:none}
+  .metrics b{font-size:22px}
+  .phones{margin-top:34px;margin-bottom:-64px}
+  .ph{width:134px}.ph.c{width:142px}.ph.l,.ph.r{width:112px}
+  .ph.l{margin-right:-12px;border-radius:24px}.ph.r{margin-left:-12px;border-radius:24px}
+  .ph.c{border-radius:26px}
+  .ph::after{border-radius:inherit}
+  .strip span{padding:11px 16px;font-size:10px;letter-spacing:.12em}
+  .pad{padding:56px 0}
+  .eyebrow{margin-bottom:12px;font-size:10px}
+  .head{flex-direction:column;align-items:flex-start;gap:12px;margin-bottom:26px}
+  .head h2{max-width:100%}
+  .head p{max-width:100%;font-size:14px;padding-bottom:0}
+  .wall{grid-template-columns:minmax(0,1fr);gap:16px}
+  .card .frame{aspect-ratio:16/10;height:auto}
+  .card .body{padding:18px 20px 22px}
+  .card.wide{grid-column:auto;flex-direction:column;align-items:stretch;padding:0;gap:0}
+  .card.wide .frame{width:100%;flex:auto;height:auto;aspect-ratio:9/19.5;max-height:340px;border:0;border-bottom:1px solid var(--line);border-radius:0;box-shadow:none}
+  .card.wide .body{width:100%;padding:18px 20px 22px}
+  .banner{min-height:340px}
+  .banner-in{padding:56px 0}
+  .banner blockquote{font-size:26px;line-height:1.28}
+  .dl{padding:26px 20px 30px;border-radius:22px}
+  .dl-grid{grid-template-columns:minmax(0,1fr);gap:26px}
+  .ver{font-size:40px}
+  .ver i{font-size:10.5px;margin-top:8px}
+  .ver-sub{font-size:11.5px;margin-top:14px}
+  .dl-acts{margin-top:22px}
+  .dl-acts .btn{height:44px;font-size:13px;padding:0 18px}
+  .log{grid-auto-flow:row;grid-template-columns:minmax(0,1fr);grid-template-rows:none;gap:0;padding-top:20px}
+  .log div{font-size:13px;padding:9px 0}
+  .log b{font-size:10px}
+  .dl-note{font-size:11px;margin-top:18px}
+  footer{padding:36px 0 44px}
+  .foot{font-size:12px;gap:14px;flex-direction:column}
+  .foot-links{flex-wrap:wrap;gap:2px}
+  .foot-links a{padding:8px 10px}
+}
+@media (prefers-reduced-motion:reduce){
+  *{transition:none!important;animation:none!important}
+  .rv{opacity:1;transform:none}
+  .strip-in{animation:none}
+}
+
+/* ── 平台下载卡 ───────────────────────── */
+.plat{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px;margin-top:34px}
+.plat-card{position:relative;border:1px solid var(--line);border-radius:22px;padding:26px 24px 24px;background:linear-gradient(168deg,rgba(255,255,255,.048),rgba(255,255,255,.012));display:flex;flex-direction:column;gap:9px;transition:transform .45s var(--ease),border-color .3s,box-shadow .45s}
+.plat-card:hover{transform:translateY(-5px);border-color:rgba(255,90,43,.42);box-shadow:0 26px 60px -34px rgba(255,90,43,.6)}
+.plat-card h3{font-size:19px;font-weight:700;letter-spacing:-.01em}
+.plat-card .os{font-family:"JetBrains Mono",monospace;font-size:10.5px;letter-spacing:.18em;color:var(--ink-3);text-transform:uppercase}
+.plat-card p{font-size:12.5px;line-height:1.95;color:var(--ink-3)}
+.plat-card .btn{margin-top:16px;width:100%;justify-content:center}
+.plat-card.soon{opacity:.62}
+.plat-card .badge{position:absolute;top:16px;right:16px;font-family:"JetBrains Mono",monospace;font-size:9.5px;letter-spacing:.14em;padding:4px 8px;border-radius:999px;border:1px solid var(--line-2);color:var(--ink-3)}
+.plat-card.ready .badge{border-color:rgba(255,90,43,.5);color:var(--accent)}
+.log-wrap{border:1px solid var(--line);border-radius:22px;padding:26px 28px 24px;background:linear-gradient(168deg,rgba(255,255,255,.035),rgba(255,255,255,.008));margin-top:16px}
+
+/* ── 页脚重做 ─────────────────────────── */
+footer{border-top:1px solid var(--line);padding:64px 0 40px;margin-top:40px}
+.foot{display:grid;grid-template-columns:minmax(0,1.5fr) repeat(3,minmax(0,1fr));gap:40px;padding-bottom:44px}
+.foot-brand{display:flex;flex-direction:column;gap:16px}
+.foot-brand .mk{display:flex;align-items:center;gap:10px;font-size:15.5px;font-weight:600;color:var(--ink)}
+.foot-brand .mk img{width:26px;height:26px;border-radius:8px}
+.foot-brand p{font-size:12.5px;line-height:1.95;color:var(--ink-3);max-width:32ch}
+.foot-col h4{font-size:10.5px;font-family:"JetBrains Mono",monospace;letter-spacing:.18em;text-transform:uppercase;color:var(--ink-3);margin-bottom:12px;font-weight:400}
+.foot-col a{display:block;font-size:13px;color:var(--ink-2);padding:6px 0;transition:color .2s,transform .32s var(--ease)}
+.foot-col a:hover{color:var(--accent);transform:translateX(3px)}
+.foot-bar{border-top:1px solid var(--line);padding-top:22px;display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap;font-size:11.5px;color:var(--ink-3);font-family:"JetBrains Mono",monospace;letter-spacing:.05em}
+.foot-bar a{color:var(--ink-3);transition:color .2s}
+.foot-bar a:hover{color:var(--ink)}
+
+/* ── 入场动画 ─────────────────────────── */
+@keyframes rise{from{opacity:0;transform:translateY(26px)}to{opacity:1;transform:none}}
+@keyframes fadein{from{opacity:0}to{opacity:1}}
+.hero-h>*{animation:rise .95s var(--ease) both}
+.hero-h>*:nth-child(1){animation-delay:.06s}
+.hero-h>*:nth-child(2){animation-delay:.15s}
+.hero-h>*:nth-child(3){animation-delay:.24s}
+.hero-h>*:nth-child(4){animation-delay:.32s}
+.hero-h>*:nth-child(5){animation-delay:.4s}
+.phones{animation:fadein 1.15s var(--ease) .28s both}
+.card{transition:transform .5s var(--ease),border-color .3s,box-shadow .5s}
+.card:hover{border-color:rgba(255,90,43,.45);box-shadow:0 26px 60px -32px rgba(255,90,43,.55)}
+.plat-card.rv,.log-wrap.rv{transition:opacity .9s var(--ease),transform .9s var(--ease),border-color .3s,box-shadow .45s}
+
+@media (max-width:980px){
+  .plat{grid-template-columns:minmax(0,1fr);gap:12px;margin-top:24px}
+  .plat-card{padding:20px 18px}
+  .log-wrap{padding:18px 18px 16px}
+  .foot{grid-template-columns:1fr 1fr;gap:26px 20px;padding-bottom:32px}
+  .foot-brand{grid-column:1 / -1;gap:12px}
+  .foot-brand p{max-width:100%}
+  .foot-bar{flex-direction:column;gap:8px;font-size:11px}
+  footer{padding:40px 0 32px;margin-top:28px}
+  .hero-h>*{animation-duration:.7s}
+}
+
+/* 手机版：桌面截图在 390px 宽下只剩噪点，藏掉图只留文字，比糊图干净 */
+@media (max-width:980px){
+  .card .frame{display:none}
+  .card{border-radius:18px}
+  .card .body{padding:22px 20px 24px;gap:8px}
+  .card h3{font-size:19px}
+  .card p{font-size:14px;line-height:1.85}
+  .card .tag{margin-top:8px}
+  .card.accent{padding:24px 20px;gap:14px}
+  .card.accent h3{font-size:24px}
+  .ph{width:166px}
+  .ph.b{width:138px;transform:translateY(34px)}
+  .ph.a{transform:none}
+  .hero{min-height:0;padding:8px 0 40px}
+  .hero-h h1{line-height:1.02}
+  .head{gap:14px}
+  .head h2{line-height:1.28}
+  .eyebrow{font-size:10px}
+}
+
+/* ── 光标光晕 / 进度条 / 3D 卡片 ─────────── */
+.spotlight{position:fixed;inset:0;z-index:1;pointer-events:none;opacity:0;transition:opacity .8s var(--ease);
+  background:radial-gradient(620px circle at var(--mx,50%) var(--my,0%),rgba(255,90,43,.10),rgba(255,90,43,.035) 42%,transparent 70%)}
+body.lit .spotlight{opacity:1}
+.prog{position:fixed;top:0;left:0;height:2px;width:0;z-index:60;background:linear-gradient(90deg,#FF7A45,#FF5A2B);box-shadow:0 0 14px rgba(255,90,43,.65)}
+.hero{min-height:100svh}
+.card{transform-style:preserve-3d;will-change:transform}
+.scrollcue{position:absolute;left:50%;bottom:22px;transform:translateX(-50%);z-index:6;display:flex;flex-direction:column;align-items:center;gap:8px;font-family:"JetBrains Mono",monospace;font-size:9.5px;letter-spacing:.3em;color:var(--ink-3);text-decoration:none;animation:cue 2.6s ease-in-out infinite}
+.scrollcue i{display:block;width:1px;height:34px;background:linear-gradient(180deg,rgba(255,90,43,.9),transparent)}
+@keyframes cue{0%,100%{transform:translateX(-50%) translateY(0);opacity:.55}50%{transform:translateX(-50%) translateY(7px);opacity:1}}
+
+@media (prefers-reduced-motion:reduce){.scrollcue{animation:none}.spotlight{display:none}}
+@media (max-width:980px){.hero{min-height:0}.scrollcue{display:none}}
+</style>
+</head>
+<body>
+<div class="spotlight"></div>
+<div class="prog" id="prog"></div>
+
+<header class="bar" id="bar">
+  <div class="bar-in">
+    <a class="logo" href="#top"><i></i><span>万象集</span></a>
+    <nav class="nav">
+      <a href="#what">功能</a>
+      <a href="#what">界面</a>
+      <a href="#get">下载</a>
+    </nav>
+    <a class="cta-sm" href="#get">下载 APK</a>
+  </div>
+</header>
+
+<main id="top">
+
+  <section class="hero">
+    <div class="hero-bg" id="heroBg"><img src="https://aka.doubaocdn.com/s/HC8LqOhO00" alt="一块在暗场里折射出橙光的厚玻璃"></div>
+    <div class="hero-in">
+      <div class="hero-h">
+        <div class="kicker"><b></b>Android · 开源 · 2.9.46</div>
+        <h1>不吵的<span>应用商店</span></h1>
+        <p class="hero-sub">八个应用源同时查，结果按包名合并去重。没有开屏广告，没有推送，也没有猜你喜欢。</p>
+        <div class="hero-acts">
+          <a class="btn btn-solid" href="#get">下载安装包 <small>23.1 MB</small></a>
+          <a class="btn btn-line" href="https://github.com/CianLaw/AppMarket" target="_blank" rel="noopener">看源码</a>
+        </div>
+        </div>
+      </div>
+      <div class="phones">
+        <figure class="ph l"><img src="https://aka.doubaocdn.com/s/mtVvwqODtw" alt="首页：今日推荐与玻璃底栏"></figure>
+        <figure class="ph c"><img src="https://aka.doubaocdn.com/s/LRz1kiTyMb" alt="应用页：分类入口、热门应用与底部玻璃导航"></figure>
+        <figure class="ph r"><img src="https://aka.doubaocdn.com/s/IS9se8Ta0N" alt="开源专区：GitHub 仓库雷达与分类筛选"></figure>
+      </div>
+    </div>
+  <a class="scrollcue" href="#what">SCROLL<i></i></a>
+  </section>
+
+  <div class="metrics">
+    <div><b>8</b>应用源并发</div>
+    <div><b>0</b>广告位</div>
+    <div><b>1440p</b>高清壁纸</div>
+    <div><b>Android 8+</b>最低支持</div>
+  </div>
+
+  <div class="strip" aria-hidden="true">
+    <div class="strip-in">
+      <span>多源聚合</span><span>包名去重</span><span>断点续传</span><span>装完删包</span><span>预测性返回</span><span>动态取色</span><span>液态玻璃</span><span>深色模式</span><span>开源可自建</span>
+      <span>多源聚合</span><span>包名去重</span><span>断点续传</span><span>装完删包</span><span>预测性返回</span><span>动态取色</span><span>液态玻璃</span><span>深色模式</span><span>开源可自建</span>
+    </div>
+  </div>
+
+  <section class="pad" id="what">
+    <div class="wrap">
+      <div class="eyebrow">01 / 它做什么</div>
+      <div class="head">
+        <h2>六个源的问题，一个列表解决</h2>
+        <p>同一个 App 在不同商店的版本号、渠道包、签名都可能不一样。万象集把它们拉齐到一行里，你只挑一个装。</p>
+      </div>
+      <div class="wall">
+        <article class="card rv">
+          <div class="frame"><img src="https://aka.doubaocdn.com/s/tiTravuvV2" alt="首页：分类栏与推荐应用列表"></div>
+          <div class="body">
+            <h3>多源合并</h3>
+            <p>八个源并行查，按包名去重，同款只出现一次，取最新版本而不是先到先得。</p>
+            <div class="tag">Aggregate</div>
+          </div>
+        </article>
+        <article class="card rv">
+          <div class="frame"><img src="https://aka.doubaocdn.com/s/sF6dAvl9Iz" alt="开源专区：仓库列表与分类标签"></div>
+          <div class="body">
+            <h3>开源专区</h3>
+            <p>按 topic 拉 GitHub 上的 Android 项目，20 个技术分类，认得出哪个仓库真发了 APK。</p>
+            <div class="tag">Open Source</div>
+          </div>
+        </article>
+        <article class="card rv">
+          <div class="frame"><img src="https://aka.doubaocdn.com/s/uuhwDII7At" alt="我的页：下载、安装与更新"></div>
+          <div class="body">
+            <h3>下载、装、更新</h3>
+            <p>后台下载有常驻通知，断网能续，装完自动删包；新版本在应用内直接更新。</p>
+            <div class="tag">Download</div>
+          </div>
+        </article>
+        <article class="card accent rv">
+          <div>
+            <h3>2.9.46<br>头像即图标</h3>
+            <p>未登录时「我的」页那个头像不再是灰底小圆里嵌一块橙色方块，直接就是 App 图标本身，铺满整个圆。加载失败、断网也一样。</p>
+          </div>
+          <div class="tag">Changelog ↓</div>
+        </article>
+        <article class="card rv" style="background:transparent;border-style:dashed">
+          <div class="body" style="padding:26px 24px;justify-content:center;gap:12px">
+            <div class="tag" style="margin:0;padding:0">Appearance</div>
+            <h3 style="font-size:22px;font-weight:700;line-height:1.3">外观自己定</h3>
+            <p>动态取色、深浅模式、图标形状、底部导航样式，设置里改，改完立即生效。</p>
+          </div>
+        </article>
+      </div>
+    </div>
+  </section>
+
+  <section class="pad" id="get" style="padding-top:0">
+    <div class="wrap">
+      <div class="eyebrow">03 / 下载</div>
+      <div class="head">
+        <h2>三个平台，各自装</h2>
+        <p>Android 直接装 APK。macOS 和 Windows 是同一套代码的桌面版，列表按电脑重排：左边分类，中间三列。</p>
+      </div>
+      <div class="plat">
+        <article class="plat-card ready rv">
+          <span class="badge">LATEST</span>
+          <div class="os">Android</div>
+          <h3>手机版 2.9.46</h3>
+          <p>23.1 MB · arm64-v8a<br>Android 8.0 及以上<br>debug 签名，可覆盖安装</p>
+          <a class="btn btn-solid" href="https://aka.doubaocdn.com/s/VIPO8PxCYo" rel="noopener">下载 APK</a>
+        </article>
+        <article class="plat-card soon rv">
+          <span class="badge">SOON</span>
+          <div class="os">macOS</div>
+          <h3>Mac 版 2.9.46</h3>
+          <p>Apple Silicon / Intel<br>macOS 12 及以上<br>堆上限 512 MB，不吃内存</p>
+          <span class="btn btn-line" style="opacity:.62;cursor:default">正在打包</span>
+        </article>
+        <article class="plat-card soon rv">
+          <span class="badge">SOON</span>
+          <div class="os">Windows</div>
+          <h3>Windows 版 2.9.46</h3>
+          <p>x64 · Windows 10 及以上<br>与 Mac 版同一套界面<br>左边分类，中间三列</p>
+          <span class="btn btn-line" style="opacity:.62;cursor:default">正在打包</span>
+        </article>
+      </div>
+      <div class="log-wrap rv">
+        <div class="log">
+            <div><b>01</b>未登录头像直接就是 App 图标，铺满整个圆</div>
+            <div><b>02</b>不再是灰底小圆里嵌一块橙色方块</div>
+            <div><b>03</b>头像 404 或断网时同样显示 App 图标，不留空圆</div>
+            <div><b>04</b>「我的」页 64dp 大头像与登录卡片 56dp 头像同步生效</div>
+            <div><b>05</b>版本号 2.9.46 / 336，应用内可直接升级</div>
+            <div><b>06</b>安装包体积持平，23.1 MB</div>
+        </div>
+        <p class="dl-note">首次安装需要在系统里允许「安装未知应用」。安装包为调试签名，与后续正式签名版本不能互相覆盖。</p>
+      </div>
+    </div>
+  </section>
+
+</main>
+
+<footer>
+  <div class="wrap">
+    <div class="foot">
+      <div class="foot-brand">
+        <div class="mk"><img src="https://aka.doubaocdn.com/s/GG98hZswax" alt="万象集图标">万象集</div>
+        <p>开源 Android 应用商店，基于 AppMarket 二次开发。八个源并行查，按包名合并去重。没有开屏广告，没有推送，也没有猜你喜欢。</p>
+      </div>
+      <div class="foot-col">
+        <h4>Product</h4>
+        <a href="#what">它做什么</a>
+        <a href="#get">下载</a>
+        <a href="#top">回到顶部</a>
+      </div>
+      <div class="foot-col">
+        <h4>Source</h4>
+        <a href="https://github.com/CianLaw/AppMarket" target="_blank" rel="noopener">GitHub 仓库</a>
+        <a href="https://api.textdb.online/wanxiang_appmarket_release" target="_blank" rel="noopener">更新清单</a>
+      </div>
+      <div class="foot-col">
+        <h4>Build</h4>
+        <a href="#get">2.9.46 · 336</a>
+        <a href="#get">16 款海外游戏</a>
+      </div>
+    </div>
+    <div class="foot-bar">
+      <span>© 2026 万象集 · 个人项目，非商业分发</span>
+      <span>ANDROID · MACOS · WINDOWS</span>
+    </div>
+  </div>
+</footer>
+
+<script>
+(function(){
+  "use strict";
+  var bar=document.getElementById("bar"),heroBg=document.getElementById("heroBg");
+  var reduce=window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  var stuck=null,target=0,now=0,raf=null;
+  function loop(){
+    now+=(target-now)*0.12;
+    if(heroBg) heroBg.style.transform="translate3d(0,"+(now*0.12).toFixed(2)+"px,0)";
+    if(Math.abs(target-now)>0.15) raf=requestAnimationFrame(loop); else raf=null;
+  }
+  function kick(){if(!raf) raf=requestAnimationFrame(loop);}
+  window.addEventListener("scroll",function(){
+    var y=window.scrollY,s=y>8;
+    if(s!==stuck){bar.classList.toggle("on",s);stuck=s;}
+    if(!reduce) target=Math.min(y,760);
+    kick();
+  },{passive:true});
+  if("IntersectionObserver" in window&&!reduce){
+    var io=new IntersectionObserver(function(es){
+      es.forEach(function(e){if(e.isIntersecting){e.target.classList.add("in");io.unobserve(e.target);}});
+    },{rootMargin:"0px 0px -12% 0px",threshold:0.06});
+    [].slice.call(document.querySelectorAll(".rv")).forEach(function(el){io.observe(el);});
+  }else{
+    [].slice.call(document.querySelectorAll(".rv")).forEach(function(el){el.classList.add("in");});
+  }
+})();
+</script>
+
+<script>
+(function(){
+  "use strict";
+  var reduce=window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  var root=document.documentElement, prog=document.getElementById("prog");
+  var lit=false;
+  window.addEventListener("pointermove",function(e){
+    root.style.setProperty("--mx",e.clientX+"px");
+    root.style.setProperty("--my",e.clientY+"px");
+    if(!lit){document.body.classList.add("lit");lit=true;}
+  },{passive:true});
+  window.addEventListener("scroll",function(){
+    var h=root.scrollHeight-window.innerHeight;
+    if(prog) prog.style.width=(h>0?(window.scrollY/h*100):0).toFixed(2)+"%";
+  },{passive:true});
+  if(!reduce&&window.matchMedia("(hover:hover)").matches){
+    [].slice.call(document.querySelectorAll(".card")).forEach(function(c){
+      c.addEventListener("pointermove",function(e){
+        var r=c.getBoundingClientRect();
+        var x=(e.clientX-r.left)/r.width-.5, y=(e.clientY-r.top)/r.height-.5;
+        c.style.transform="translateY(-6px) rotateX("+(-y*5).toFixed(2)+"deg) rotateY("+(x*7).toFixed(2)+"deg)";
+      });
+      c.addEventListener("pointerleave",function(){c.style.transform="";});
+    });
+  }
+  if(!reduce){
+    var nums=[].slice.call(document.querySelectorAll(".hero-meta b"));
+    nums.forEach(function(el){
+      var raw=el.textContent.trim(), n=parseInt(raw,10);
+      if(String(n)!==raw) return;
+      el.textContent="0";
+      var t0=null;
+      requestAnimationFrame(function step(ts){
+        if(!t0)t0=ts;
+        var p=Math.min((ts-t0)/1100,1);
+        el.textContent=String(Math.round(n*(1-Math.pow(1-p,3))));
+        if(p<1)requestAnimationFrame(step);
+      });
+    });
+  }
+})();
+</script>
+</body>
+</html>
