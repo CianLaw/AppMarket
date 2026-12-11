@@ -184,6 +184,7 @@ private object EmptyPackages : PackageRepository {
     override val changes: SharedFlow<PackageChange> = MutableSharedFlow()
     override suspend fun installedVersionCodes(packageNames: Collection<String>): Map<String, Long> = emptyMap()
     override suspend fun installedVersionName(packageName: String): String? = null
+    override suspend fun installedAppCount(): Int? = null
     override suspend fun freshInstalledVersionCode(packageName: String): Long? = null
     override fun openApp(packageName: String) = false
     override fun openLink(link: String) = false

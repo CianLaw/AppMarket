@@ -320,8 +320,9 @@ internal class AndroidDownloadDataSource(
         if (status == PackageInstaller.STATUS_SUCCESS) {
             // Normally PACKAGE_ADDED/REPLACED wins. This is a safety net for ROMs that suppress
             // package broadcasts: preserve the same cache-first ordering before completing.
-            if (packageChanges.onPackageChanged(record.request.packageName, installed = true)) {
-                onPackageChanged(record.request.packageName)
+            val installedPackage = record.resolvedPackageName ?: record.request.packageName
+            if (packageChanges.onPackageChanged(installedPackage, installed = true)) {
+                onPackageChanged(installedPackage)
             }
             return
         }
@@ -341,10 +342,18 @@ internal class AndroidDownloadDataSource(
         }
     }
 
+    override suspend fun resolvedPackageName(key: String): String? {
+        restored.await()
+        tasks.all().firstOrNull { it.request.packageName == key }
+            ?.resolvedPackageName
+            ?.let { return it }
+        return tasks.resolvedFor(key)
+    }
+
     override suspend fun onPackageChanged(packageName: String) {
         restored.await()
         val completed = tasks.all().filter { record ->
-            record.request.packageName == packageName &&
+            (record.request.packageName == packageName || record.resolvedPackageName == packageName) &&
                     record.phase in setOf(DownloadPhase.INSTALLING, DownloadPhase.AWAITING_USER_ACTION)
         }
         completed.forEach { record ->
@@ -364,7 +373,7 @@ internal class AndroidDownloadDataSource(
     private suspend fun confirmInstall(taskId: String) {
         val record = tasks.get(taskId) ?: return
         if (record.phase !in PendingResultPhases) return
-        val packageName = record.request.packageName
+        val packageName = record.resolvedPackageName ?: record.request.packageName
         val expected = record.request.versionCode
         // 特权模式无需用户交互，很快就该有结果；标准模式要留出系统确认弹窗的时间
         val timeout = if (preferences.mode() in PrivilegedModes) {
@@ -405,6 +414,15 @@ internal class AndroidDownloadDataSource(
     private suspend fun handleEvent(taskId: String, original: InstallTaskRecord, event: InstallEvent) {
         when (event) {
             InstallEvent.Preparing -> updateRecord(taskId) { it.copy(phase = DownloadPhase.QUEUED) }
+            is InstallEvent.Resolved -> {
+                // 开源仓库任务的 request 里是 github.owner.repo 占位键，这里换成真实包名，
+                // 装完之后才能对上"是否已安装"，详情页也才知道该显示「打开」。
+                updateRecord(taskId) { it.copy(resolvedPackageName = event.packageName) }
+                runCatching { tasks.rememberResolved(original.request.packageName, event.packageName) }
+                mutableTaskStates.value[original.taskKey]?.let { current ->
+                    publishTransientState(current.copy(resolvedPackageName = event.packageName))
+                }
+            }
             is InstallEvent.Progress -> {
                 val percent = if (event.total > 0L) {
                     ((event.completed * 100L) / event.total).coerceIn(0L, 100L).toInt()
@@ -593,6 +611,18 @@ internal class AndroidDownloadDataSource(
             packages.installedVersionCodes(records.map { it.request.packageName })
         }.getOrDefault(emptyMap())
         records.forEach { original ->
+            // 包名为空的老记录：列表里会显示成一个点不开的条目（早期版本自更新写进去的），
+            // 直接丢掉，别让它跟真的自更新任务并列成"两个万象集"。
+            if (original.request.packageName.isBlank()) {
+                tasks.remove(original.id)
+                staging.clear(original.id)
+                return@forEach
+            }
+            // 自更新任务的 appId 曾经是 1L，而商店数据里 1 号是「航班管家」；
+            // 点「万象集」结果进别人详情页就是这么来的。老记录在这里统一归零。
+            if (original.request.packageName == SELF_PACKAGE_NAME && original.appId != 0L) {
+                tasks.update(original.id) { it.copy(appId = 0L) }
+            }
             val installedVersion = installed[original.request.packageName]
             if (original.phase in setOf(DownloadPhase.INSTALLING, DownloadPhase.AWAITING_USER_ACTION) &&
                 original.request.versionCode > 0L &&
@@ -690,6 +720,7 @@ internal class AndroidDownloadDataSource(
         versionName = request.versionName,
         versionCode = request.versionCode,
         source = request.marketSource,
+        resolvedPackageName = resolvedPackageName,
     )
 
     private fun DownloadMeta.toInstallRequest(
@@ -764,10 +795,12 @@ internal class AndroidDownloadDataSource(
         val ResumablePhases = setOf(DownloadPhase.PAUSED, DownloadPhase.FAILED)
         val PendingResultPhases = setOf(DownloadPhase.INSTALLING, DownloadPhase.AWAITING_USER_ACTION)
         val PrivilegedModes = setOf(InstallerMode.ROOT, InstallerMode.SHIZUKU)
+        /** 自更新任务的包名；它的 appId 固定是 0，不能再拿它去查商店详情。 */
+        const val SELF_PACKAGE_NAME = "com.app.market"
         const val PRIVILEGED_CONFIRM_TIMEOUT_MS = 30_000L
         const val STANDARD_CONFIRM_TIMEOUT_MS = 180_000L
         const val INSTALL_CONFIRM_INTERVAL_MS = 400L
         const val MAX_CONCURRENT_DOWNLOADS = 3
-        const val STALE_INSTALL_AGE_MS = 30 * 60 * 1000L
+        const val STALE_INSTALL_AGE_MS = 5 * 60 * 1000L
     }
 }

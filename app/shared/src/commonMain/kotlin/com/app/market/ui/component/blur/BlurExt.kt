@@ -38,11 +38,13 @@ fun Modifier.progressiveBarBlur(
 ): Modifier = this.progressiveTextureBlur(
     backdrop = backdrop,
     shape = RectangleShape,
-    blurRadius = 10f,
-    gradient = ProgressiveBlur.Top.copy(curve = 2.2f),
+    // 模糊要够厚，否则列表内容从标题下面穿过去时只是「淡了一点」，看着像被刀切。
+    blurRadius = 16f,
+    gradient = ProgressiveBlur.Top.copy(curve = 1.8f),
     colors = BlurColors(
         blendColors = listOf(
-            BlendColorEntry(color = MiuixTheme.colorScheme.surface.copy(0.3f)),
+            // 0.3 的白只在视觉上压了一层雾，文字轮廓仍然认得出；0.78 才是「滚过去就化掉」。
+            BlendColorEntry(color = MiuixTheme.colorScheme.surface.copy(0.78f)),
         ),
     ),
 )
@@ -53,11 +55,11 @@ fun Modifier.progressiveBottomBarBlur(
 ): Modifier = this.progressiveTextureBlur(
     backdrop = backdrop,
     shape = RectangleShape,
-    blurRadius = 10f,
-    gradient = ProgressiveBlur.Bottom.copy(curve = 2.2f),
+    blurRadius = 16f,
+    gradient = ProgressiveBlur.Bottom.copy(curve = 1.8f),
     colors = BlurColors(
         blendColors = listOf(
-            BlendColorEntry(color = MiuixTheme.colorScheme.surface.copy(0.3f)),
+            BlendColorEntry(color = MiuixTheme.colorScheme.surface.copy(0.78f)),
         ),
     ),
 )

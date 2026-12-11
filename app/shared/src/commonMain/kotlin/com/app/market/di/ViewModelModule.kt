@@ -1,6 +1,7 @@
 package com.app.market.di
 
 import com.app.market.viewmodel.AppDetailViewModel
+import com.app.market.viewmodel.AppStreamViewModel
 import com.app.market.viewmodel.DeviceProfileViewModel
 import com.app.market.viewmodel.DownloadingAppsViewModel
 import com.app.market.viewmodel.HistoricalVersionsViewModel
@@ -14,11 +15,13 @@ import com.app.market.viewmodel.ThemeSettingsViewModel
 import com.app.market.viewmodel.TodayViewModel
 import com.app.market.viewmodel.UpdateHistoryViewModel
 import com.app.market.viewmodel.UpdatesViewModel
+import com.app.market.viewmodel.WallpaperViewModel
 import org.koin.core.module.dsl.viewModelOf
 import org.koin.dsl.module
 
 val viewModelModule = module {
     viewModelOf(::UpdatesViewModel)
+    viewModelOf(::WallpaperViewModel)
     viewModelOf(::ThemeSettingsViewModel)
     viewModelOf(::UpdateHistoryViewModel)
     viewModelOf(::SearchViewModel)
@@ -32,4 +35,5 @@ val viewModelModule = module {
     viewModelOf(::DeviceProfileViewModel)
     viewModelOf(::AppDetailViewModel)
     viewModelOf(::TodayViewModel)
+    viewModelOf(::AppStreamViewModel)
 }

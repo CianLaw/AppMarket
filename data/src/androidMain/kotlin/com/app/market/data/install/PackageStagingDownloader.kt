@@ -18,6 +18,7 @@ internal class PackageStagingDownloader(
 ) {
     suspend fun stage(
         request: InstallRequest,
+        onResolved: suspend (String) -> Unit = {},
         onProgress: suspend (completed: Long, total: Long) -> Unit,
     ): List<File?> {
         val remoteBytes = request.artifacts.filter { it.source !is InstallSource.Local }.sumOf { it.size }
@@ -46,14 +47,18 @@ internal class PackageStagingDownloader(
             }
             target
         }
-        verifyBaseApk(request, staged)
+        // 占位键（github.owner.repo）在这里换成 APK 里的真实包名，上层据此判断"已安装"。
+        val resolvedName = verifyBaseApk(request, staged)
+        if (resolvedName != null && resolvedName.isNotBlank() && resolvedName != request.packageName) {
+            onResolved(resolvedName)
+        }
         return staged
     }
 
-    private fun verifyBaseApk(request: InstallRequest, staged: List<File?>) {
+    private fun verifyBaseApk(request: InstallRequest, staged: List<File?>): String? {
         val baseIndex = request.artifacts.indexOfFirst { it.name.equals("base.apk", ignoreCase = true) }
-        if (baseIndex < 0) return
-        val file = staged.getOrNull(baseIndex)?.takeIf(File::isFile) ?: return
+        if (baseIndex < 0) return null
+        val file = staged.getOrNull(baseIndex)?.takeIf(File::isFile) ?: return null
         val info = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
             context.packageManager.getPackageArchiveInfo(file.path, PackageManager.PackageInfoFlags.of(0L))
         } else {
@@ -69,7 +74,10 @@ internal class PackageStagingDownloader(
             @Suppress("DEPRECATION")
             info.versionCode.toLong()
         }
-        if (info.packageName != request.packageName) {
+        // 开源专区的任务是按仓库生成的占位键（github.owner.repo），它不是真实包名，
+        // 拿它去跟 APK 里读出来的包名比一定不等，会把刚从 GitHub 下完的包直接判死。
+        val placeholderKey = request.packageName.startsWith(GITHUB_PLACEHOLDER_PREFIX)
+        if (!placeholderKey && info.packageName != request.packageName) {
             throw InstallPipelineException(
                 InstallFailureCode.INTEGRITY,
                 "Downloaded package mismatch: expected ${request.packageName}, got ${info.packageName}",
@@ -81,11 +89,15 @@ internal class PackageStagingDownloader(
                 "Downloaded version mismatch: expected ${request.versionCode}, got $actualVersion",
             )
         }
+        return info.packageName
     }
 
     fun clear(taskId: String) = staging.clear(taskId)
 
     private companion object {
         const val PROGRESS_STEP_BYTES = 1024L * 1024L
+
+        /** 与 OpenSourceApp.downloadKey 的前缀保持一致。 */
+        const val GITHUB_PLACEHOLDER_PREFIX = "github."
     }
 }

@@ -59,7 +59,9 @@ import com.app.market.ui.component.blur.BlurredBar
 import com.app.market.ui.component.blur.ColorBlendToken
 import com.app.market.ui.component.blur.rememberBlurBackdrop
 import com.app.market.ui.component.blur.rememberBlurEnabled
-import com.app.market.ui.component.effect.BgEffectBackground
+import com.app.market.ui.component.effect.AeroShardsBackground
+import com.app.market.platform.LightStatusBarIcons
+import com.app.market.ui.util.rememberIsWideScreen
 import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.resources.stringResource
 import top.yukonga.miuix.kmp.basic.Card
@@ -82,7 +84,10 @@ import top.yukonga.miuix.kmp.icon.MiuixIcons
 import top.yukonga.miuix.kmp.icon.extended.Back
 import top.yukonga.miuix.kmp.preference.ArrowPreference
 import top.yukonga.miuix.kmp.squircle.squircleClip
+import top.yukonga.miuix.kmp.theme.ColorSchemeMode
+import top.yukonga.miuix.kmp.theme.MiuixTheme
 import top.yukonga.miuix.kmp.theme.MiuixTheme.colorScheme
+import top.yukonga.miuix.kmp.theme.ThemeController
 import top.yukonga.miuix.kmp.utils.overScrollVertical
 import top.yukonga.miuix.kmp.utils.scrollEndHaptic
 import com.app.market.ui.theme.AppRadius
@@ -115,20 +120,26 @@ fun AboutScreen(
     val backdrop = rememberBlurBackdrop()
     val blurActive = backdrop != null && collapsed
 
+    // 深色碎片背景上，状态栏必须用浅色图标
+    LightStatusBarIcons(lightIcons = false)
+    val darkController = remember { ThemeController(ColorSchemeMode.Dark) }
+    MiuixTheme(controller = darkController) {
     Scaffold(
+        containerColor = Color.Transparent,
         topBar = {
             BlurredBar(backdrop = backdrop, blurActive = blurActive) {
                 SmallTopAppBar(
                     title = stringResource(Res.string.about_title),
                     scrollBehavior = scrollBehavior,
-                    color = if (blurActive || !collapsed) Color.Transparent else colorScheme.surface,
-                    titleColor = colorScheme.onSurface.copy(
+                    color = if (blurActive || !collapsed) Color.Transparent else Color(0xFF0E0A17),
+                    titleColor = Color.White.copy(
                         alpha = ((scrollProgress.value - 0.35f) / 0.65f).coerceIn(0f, 1f)
                     ),
                     navigationIcon = {
                         CircleBackButton(
                             onClick = onBack,
-                            tint = colorScheme.onSurface,
+                            containerColor = Color(0x33FFFFFF),
+                            tint = Color.White,
                         )
                     },
                 )
@@ -147,6 +158,7 @@ fun AboutScreen(
                 onOpenUrl = onOpenUrl,
             )
         }
+    }
     }
 }
 
@@ -170,7 +182,6 @@ private fun AboutContent(
 
     val isDark = isSystemInDarkTheme()
     val blurEnabled by rememberBlurEnabled()
-    val effectBackground = remember { isRuntimeShaderSupported() }
 
     val cardBlendColors = remember(isDark) {
         if (isDark) ColorBlendToken.Overlay_Extra_Thin_Dark else ColorBlendToken.Pured_Regular_Light
@@ -208,12 +219,9 @@ private fun AboutContent(
         end = innerPadding.calculateEndPadding(layoutDirection),
     )
 
-    BgEffectBackground(
-        dynamicBackground = effectBackground,
+    AeroShardsBackground(
         modifier = Modifier.fillMaxSize(),
-        bgModifier = backdrop?.let { Modifier.layerBackdrop(it) } ?: Modifier,
-        effectBackground = effectBackground,
-        alpha = { 1f - scrollProgress.value },
+        count = if (rememberIsWideScreen()) 1200 else 900,
     ) {
         Column(
             modifier = Modifier
@@ -271,7 +279,7 @@ private fun AboutContent(
                         } else Modifier
                     ),
                 text = stringResource(Res.string.app_name),
-                color = colorScheme.onBackground,
+                color = Color.White,
                 fontWeight = FontWeight.Bold,
                 fontSize = 35.sp,
             )
@@ -283,7 +291,7 @@ private fun AboutContent(
                         scaleX = 1 - versionCodeProgress() * 0.05f
                         scaleY = 1 - versionCodeProgress() * 0.05f
                     },
-                color = colorScheme.onSurfaceVariantSummary,
+                color = Color.White.copy(alpha = 0.66f),
                 text = "v${misc.VersionInfo.VERSION_NAME} (${misc.VersionInfo.VERSION_CODE})",
                 fontSize = 14.sp,
                 textAlign = TextAlign.Center,
@@ -315,7 +323,13 @@ private fun AboutContent(
 
             item(key = "about") {
                 Column(modifier = Modifier.heightIn(min = with(density) { viewportHeight.toDp() }).padding(bottom = 12.dp)) {
-                    SectionTitle(text = stringResource(Res.string.about_open_source_licenses))
+                    Text(
+                        text = stringResource(Res.string.about_open_source_licenses),
+                        modifier = Modifier.padding(start = 28.dp, top = 20.dp, end = 28.dp, bottom = 8.dp),
+                        color = Color.White.copy(alpha = 0.72f),
+                        fontSize = 15.sp,
+                        fontWeight = FontWeight.SemiBold,
+                    )
                     Card(
                         modifier = Modifier
                             .fillMaxWidth()

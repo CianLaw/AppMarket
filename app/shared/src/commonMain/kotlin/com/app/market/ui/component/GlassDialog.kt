@@ -4,6 +4,7 @@ import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Box
@@ -29,6 +30,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.dropShadow
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
@@ -245,18 +247,21 @@ fun GlassDialogHost(
                         alpha = if (isDark) 0.35f else 0.15f,
                     ),
                 )
-                .drawBackdrop(
-                    backdrop = backdrop,
-                    shape = { shape },
-                    effects = {
-                        padding = 72.dp.toPx()
-                        vibrancy()
-                        // 弹窗面积大，模糊要够重才能压住背后正文；lens 去掉，
-                        // 大面板上的折射会让背后的字看起来"游动"，很脏。
-                        blur(40.dp.toPx(), 40.dp.toPx())
-                    },
-                    highlight = { GlassHighlight.copy(alpha = 0.75f) },
-                    onDrawSurface = { drawRect(containerColor) },
+                // 弹窗不再实时采样背景做模糊。
+                // 原来这里是 blur(40dp) + padding(72dp)：入场动画每帧改 alpha/scale，
+                // 每帧都要把整块区域重新做一次 40dp 高斯模糊，中端机直接冻住几秒，
+                // 表现为「弹窗出来以后点哪个按钮都没反应」。
+                // 反正底色本来就 0.95 不透明，实时模糊几乎看不出来，换成静态厚材质，
+                // 阴影 + 边缘高光都还在，观感基本一致，代价是零。
+                .background(containerColor, shape)
+                .border(
+                    width = 1.dp,
+                    brush = Brush.verticalGradient(
+                        0f to Color.White.copy(alpha = 0.14f),
+                        0.5f to Color.White.copy(alpha = 0.04f),
+                        1f to Color.White.copy(alpha = 0.10f),
+                    ),
+                    shape = shape,
                 )
                 .pointerInput(Unit) { detectTapGestures(onTap = {}) },
         ) {

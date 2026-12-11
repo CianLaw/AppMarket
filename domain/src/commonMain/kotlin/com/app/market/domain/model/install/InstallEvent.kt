@@ -3,6 +3,8 @@ package com.app.market.domain.model.install
 sealed interface InstallEvent {
     data object Preparing : InstallEvent
     data class Progress(val completed: Long, val total: Long) : InstallEvent
+    /** 从 APK 里解析出的真实包名。开源专区的任务是按仓库生成的占位键，靠它才能对上真实应用。 */
+    data class Resolved(val packageName: String) : InstallEvent
     data class Downloaded(val savedPackageId: String) : InstallEvent
     data class SessionReady(val sessionId: Int, val savedPackageId: String?) : InstallEvent
     data class Committed(val sessionId: Int, val savedPackageId: String?) : InstallEvent

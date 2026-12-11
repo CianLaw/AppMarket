@@ -1,5 +1,6 @@
 package com.app.market.ui.screen
 
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -9,6 +10,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
@@ -17,14 +19,17 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.app.market.domain.model.download.DownloadPhase
 import com.app.market.domain.model.download.DownloadState
 import com.app.market.resources.Res
+import com.app.market.resources.app_icon
 import com.app.market.resources.download
 import com.app.market.resources.download_failed
 import com.app.market.resources.download_finished
@@ -43,6 +48,7 @@ import com.app.market.ui.component.PageVerticalPadding
 import com.app.market.ui.model.AppActionKind
 import com.app.market.ui.util.appDisplayName
 import com.app.market.viewmodel.DownloadingAppsViewModel
+import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.resources.stringResource
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.theme.MiuixTheme
@@ -128,11 +134,23 @@ private fun DownloadingAppRow(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        AppIcon(
-            url = state.icon,
-            contentDescription = appDisplayName(state.displayName, state.source),
-            size = 48.dp,
-        )
+        // 自更新任务的 icon 是空串（它本身没有商店图标），用应用自己的图标顶上，
+        // 否则下载列表里会是一个空白方块。
+        if (state.packageName == SELF_PACKAGE_NAME) {
+            Image(
+                painter = painterResource(Res.drawable.app_icon),
+                contentDescription = state.displayName,
+                modifier = Modifier
+                    .size(48.dp)
+                    .clip(RoundedCornerShape(12.dp)),
+            )
+        } else {
+            AppIcon(
+                url = state.icon,
+                contentDescription = appDisplayName(state.displayName, state.source),
+                size = 48.dp,
+            )
+        }
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Text(
                 text = appDisplayName(state.displayName, state.source),
@@ -185,3 +203,6 @@ private fun statusText(state: DownloadState): String = when (state.phase) {
 
     DownloadPhase.FAILED -> state.errorMessage.ifBlank { stringResource(Res.string.download_failed) }
 }
+
+/** 应用自身包名，跟「我的」页里的自更新常量保持一致。 */
+private const val SELF_PACKAGE_NAME = "com.app.market"

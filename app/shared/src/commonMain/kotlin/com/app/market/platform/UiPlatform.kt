@@ -10,6 +10,9 @@ interface UiPlatform {
     fun requestPostNotificationsPermission(onResult: () -> Unit): Boolean
     suspend fun saveImageToPictures(url: String, fileName: String): ImageSaveResult
 
+    /** 直接把网络图设为桌面壁纸；桌面等不支持的环境返回 false。 */
+    suspend fun setWallpaper(url: String): Boolean = false
+
     /** 调起系统卸载确认。桌面等不支持的环境返回 false。 */
     fun uninstallApp(packageName: String): Boolean = false
 

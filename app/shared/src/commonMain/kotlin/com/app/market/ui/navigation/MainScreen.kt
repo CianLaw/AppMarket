@@ -1,5 +1,14 @@
 package com.app.market.ui.navigation
 
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.background
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.draw.clip
+import com.app.market.ui.screen.HomeCategories
+import com.app.market.ui.screen.WALLPAPER_CATEGORY_KEY
 import androidx.compose.animation.core.Animatable
 import androidx.compose.foundation.MutatePriority
 import androidx.compose.foundation.layout.Arrangement
@@ -20,6 +29,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.systemBars
 import androidx.compose.foundation.layout.union
 import androidx.compose.foundation.layout.windowInsetsPadding
@@ -50,7 +60,14 @@ import androidx.navigationevent.NavigationEventInfo
 import androidx.navigationevent.compose.NavigationBackHandler
 import androidx.navigationevent.compose.rememberNavigationEventState
 import com.app.market.domain.model.market.MarketAppInfo
+import com.app.market.domain.model.download.DownloadMeta
 import com.app.market.domain.model.preference.HomePage
+import com.app.market.domain.model.update.SelfUpdateInfo
+import com.app.market.domain.model.update.SelfUpdateResult
+import com.app.market.domain.repository.DownloadRepository
+import com.app.market.domain.repository.SelfUpdateRepository
+import com.app.market.ui.component.UpdatePromptDialog
+import misc.VersionInfo
 import com.app.market.domain.repository.ThemePreferencesRepository
 import com.app.market.platform.UiPlatform
 import com.app.market.resources.Res
@@ -76,6 +93,7 @@ import com.app.market.ui.util.rememberIsWideScreen
 import com.app.market.viewmodel.InstallerSettingsViewModel
 import com.app.market.viewmodel.SearchViewModel
 import com.app.market.ui.screen.AppsTab
+import com.app.market.viewmodel.AppStreamViewModel
 import com.app.market.viewmodel.TodayViewModel
 import com.app.market.viewmodel.UpdatesViewModel
 import kotlinx.coroutines.CoroutineScope
@@ -119,11 +137,15 @@ fun MainPage(
     searchViewModel: SearchViewModel,
     installerSettingsViewModel: InstallerSettingsViewModel,
     todayViewModel: TodayViewModel,
+    appStreamViewModel: AppStreamViewModel,
     pendingSearchKeyword: String? = null,
     onPendingSearchConsumed: () -> Unit = {},
 ) {
     val uiPlatform = koinInject<UiPlatform>()
     val themePreferences = koinInject<ThemePreferencesRepository>()
+    val selfUpdate = koinInject<SelfUpdateRepository>()
+    val selfUpdateScope = rememberCoroutineScope()
+    val selfDownloads = koinInject<DownloadRepository>()
     val uriHandler = LocalUriHandler.current
     val preferencesInitialized by themePreferences.initialized.collectAsStateWithLifecycle()
     val enableFloatingBottomBar = LocalEnableFloatingBottomBar.current
@@ -147,6 +169,37 @@ fun MainPage(
     val selectedPage = mainPagerState.selectedPage
     val isWideScreen = rememberIsWideScreen()
     var notificationPermissionRequested by remember { mutableStateOf(false) }
+    // 启动时替用户查一次自更新：查到就邀请，被「以后再说」过的版本不再打扰
+    var selfUpdatePrompt by remember { mutableStateOf<SelfUpdateInfo?>(null) }
+    LaunchedEffect(Unit) {
+        val result = runCatching { selfUpdate.checkLatest(VersionInfo.VERSION_NAME) }.getOrNull()
+        if (result is SelfUpdateResult.Available &&
+            selfUpdate.ignoredVersion() != result.info.versionName
+        ) {
+            selfUpdatePrompt = result.info
+        }
+    }
+    fun startSelfUpdate(info: SelfUpdateInfo) {
+        if (info.apkUrl.isBlank()) {
+            if (info.releaseUrl.isNotBlank()) uriHandler.openUri(info.releaseUrl)
+            return
+        }
+        selfDownloads.start(
+            DownloadMeta(
+                appId = 0L,
+                packageName = "com.app.market",
+                displayName = "万象集",
+                versionName = info.versionName,
+                versionCode = 0L,
+                url = info.apkUrl,
+                size = info.apkSize,
+                changeLog = info.notes.take(500),
+            )
+        )
+        // 以前点完只关弹窗，什么都不发生的样子——失败了也没人告诉你。
+        // 直接把下载页顶上来：任务在跑、卡住、还是报错，一眼能看到。
+        navigator.push(Route.DownloadingApps)
+    }
     var searchFocusRequestId by remember { mutableIntStateOf(0) }
     val onTabClick: (Int, MainTab) -> Unit = { index, _ -> mainPagerState.animateToPage(index) }
     val startInitialCheckAfterAppListPermission = {
@@ -196,6 +249,7 @@ fun MainPage(
             when (tabs[page]) {
                 MainTab.Apps -> AppsTab(
                     viewModel = todayViewModel,
+                    streamViewModel = appStreamViewModel,
                     updatesViewModel = updatesViewModel.takeIf { appManagementSupported },
                     bottomPadding = bottomPadding,
                     onClickViewUpdates = { navigator.push(Route.UpdatesPage) },
@@ -205,6 +259,7 @@ fun MainPage(
                     onClickCategory = { title, keyword ->
                         navigator.push(Route.Category(title = title, keyword = keyword))
                     },
+                    onClickWallpaper = { navigator.push(Route.Wallpapers) },
                     onClickApp = openDetail,
                 )
 
@@ -223,14 +278,6 @@ fun MainPage(
                 )
 
                 MainTab.Profile -> ProfileTab(
-                    updatesCount = updatesState.updates.size,
-                    updateIcons = updatesState.updates.take(2).map { it.icon },
-                    recommended = todayState.feed.items
-                        .flatMap { it.apps }
-                        .filter { it.packageName.isNotBlank() }
-                        .distinctBy { it.packageName }
-                        .take(5),
-                    onClickApp = openDetail,
                     onNavigateSearch = { navigator.push(Route.SearchPage(keyword = "")) },
                     appManagementSupported = appManagementSupported,
                     bottomPadding = bottomPadding,
@@ -251,53 +298,93 @@ fun MainPage(
     }
 
     if (isWideScreen) {
-        Scaffold(modifier = Modifier.fillMaxSize()) { _ ->
-            Row(Modifier.fillMaxSize()) {
-                if (preferencesInitialized) {
-                    val railState = rememberNavigationRailState(
-                        initialValue = if (themePreferences.navRailExpanded.value) {
-                            NavigationRailValue.Expanded
-                        } else {
-                            NavigationRailValue.Collapsed
-                        },
-                    )
-                    LaunchedEffect(railState.currentValue) {
-                        themePreferences.setNavRailExpanded(railState.isExpanded)
-                    }
-                    NavigationRail(state = railState) {
+        val surfaceColor = MiuixTheme.colorScheme.surface
+        val glassBackdrop = rememberLayerBackdrop {
+            drawRect(surfaceColor)
+            drawContent()
+        }
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                // 内容页自己是纯黑，这里用几乎同一个黑，避免中间那块像贴上去的黑板
+                .background(Color(0xFF070708)),
+        ) {
+            // 桌面端：手机版那块悬浮底栏一个参数不改，直接搬到界面顶部居中。
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(top = 14.dp, bottom = 12.dp),
+                contentAlignment = Alignment.Center,
+            ) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    FloatingBottomBar(
+                        selectedIndex = mainPagerState.selectedPage,
+                        onSelected = { index -> onTabClick(index, tabs[index]) },
+                        backdrop = glassBackdrop,
+                        tabsCount = tabs.size,
+                        isBlurEnabled = enableFloatingBottomBarBlur,
+                    ) {
                         tabs.forEachIndexed { index, tab ->
-                            NavigationRailItem(
-                                selected = selectedPage == index,
+                            val label = stringResource(tab.labelRes)
+                            FloatingBottomBarItem(
+                                modifier = Modifier.defaultMinSize(minWidth = 96.dp),
+                                selected = mainPagerState.selectedPage == index,
                                 onClick = { onTabClick(index, tab) },
-                                icon = tab.icon,
-                                label = stringResource(tab.labelRes),
-                            )
+                            ) {
+                                val badge = navigationBadge(tab, updatesState.updates.size)
+                                val icon: @Composable () -> Unit = {
+                                    Icon(
+                                        modifier = Modifier.size(22.dp),
+                                        imageVector = tab.icon,
+                                        contentDescription = null,
+                                    )
+                                }
+                                if (badge != null) {
+                                    BadgedBox(badge = { badge() }) { icon() }
+                                } else {
+                                    icon()
+                                }
+                                Text(
+                                    text = label,
+                                    fontSize = 11.sp,
+                                    lineHeight = 14.sp,
+                                    fontWeight = FontWeight.Normal,
+                                    maxLines = 1,
+                                    softWrap = false,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                            }
                         }
-                        // 宽屏没有底栏圆钮，搜索单独占一格
-                        NavigationRailItem(
-                            selected = false,
-                            onClick = { navigator.push(Route.SearchPage(keyword = "")) },
-                            icon = MiuixIcons.Search,
-                            label = stringResource(Res.string.nav_search),
-                        )
                     }
+                    Spacer(Modifier.width(10.dp))
+                    SearchCircleButton(
+                        backdrop = glassBackdrop,
+                        isBlurEnabled = enableFloatingBottomBarBlur,
+                        onClick = { navigator.push(Route.SearchPage(keyword = "")) },
+                    )
                 }
-                pagerContent(
-                    Modifier
-                        .weight(1f)
-                        .fillMaxHeight()
-                        // The rail already absorbed the start-side cutout/nav-bar insets; the end
-                        // side has no rail, so pad it here (and mark it consumed for descendants).
-                        .consumeWindowInsets(
-                            WindowInsets.displayCutout.union(WindowInsets.navigationBars)
-                                .only(WindowInsetsSides.Start),
-                        )
-                        .windowInsetsPadding(
-                            WindowInsets.systemBars.union(WindowInsets.displayCutout)
-                                .only(WindowInsetsSides.End),
-                        ),
-                    WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding(),
+            }
+            Row(modifier = Modifier.weight(1f).fillMaxWidth()) {
+                DesktopCategoryRail(
+                    onCategory = { title, keyword -> navigator.push(Route.Category(title = title, keyword = keyword)) },
+                    onWallpaper = { navigator.push(Route.Wallpapers) },
+                    modifier = Modifier
+                        .padding(start = 18.dp, top = 2.dp, bottom = 18.dp),
                 )
+                // 内容区限宽居中：电脑屏幕一米宽，列表拉满整屏会散掉，
+                // 留两侧空白反而更像一个正经的桌面应用。
+                Box(
+                    modifier = Modifier.weight(1f).fillMaxHeight(),
+                    contentAlignment = Alignment.TopCenter,
+                ) {
+                    pagerContent(
+                        Modifier
+                            .widthIn(max = 1040.dp)
+                            .fillMaxHeight()
+                            .layerBackdrop(glassBackdrop),
+                        24.dp,
+                    )
+                }
             }
         }
     } else {
@@ -417,6 +504,22 @@ fun MainPage(
             }
         }
     }
+
+    // 启动时查到的版本在这里邀请一次，叉掉就记住版本号，不再重复打扰
+    UpdatePromptDialog(
+        info = selfUpdatePrompt,
+        onDismiss = {
+            val version = selfUpdatePrompt?.versionName.orEmpty()
+            selfUpdatePrompt = null
+            if (version.isNotBlank()) {
+                selfUpdateScope.launch { selfUpdate.setIgnoredVersion(version) }
+            }
+        },
+        onUpdate = {
+            selfUpdatePrompt?.let { startSelfUpdate(it) }
+            selfUpdatePrompt = null
+        },
+    )
 }
 
 private fun HomePage.toTab(): MainTab = MainTab.Apps
@@ -563,3 +666,66 @@ private fun MainScreenBackHandler(
 
 
 
+
+/**
+ * 桌面端左侧的分类选择栏。
+ * 手机版这排是首页里的横向图标，电脑上宽度够，改成竖排常驻，少一次进出分类页。
+ */
+@Composable
+private fun DesktopCategoryRail(
+    onCategory: (title: String, keyword: String) -> Unit,
+    onWallpaper: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Column(
+        modifier = modifier
+            .width(168.dp)
+            .fillMaxHeight()
+            .verticalScroll(rememberScrollState())
+            .padding(end = 6.dp),
+        verticalArrangement = Arrangement.spacedBy(1.dp),
+    ) {
+        Text(
+            text = stringResource(Res.string.nav_apps),
+            fontSize = 11.sp,
+            color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+            modifier = Modifier.padding(start = 10.dp, top = 8.dp, bottom = 10.dp),
+        )
+        HomeCategories.forEach { spec ->
+            val title = stringResource(spec.label)
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(10.dp))
+                    .clickable {
+                        if (spec.keyword == WALLPAPER_CATEGORY_KEY) onWallpaper()
+                        else onCategory(title, spec.keyword)
+                    }
+                    .padding(horizontal = 10.dp, vertical = 8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(24.dp)
+                        .clip(RoundedCornerShape(7.dp))
+                        .background(spec.tint),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(
+                        modifier = Modifier.size(14.dp),
+                        imageVector = spec.icon,
+                        contentDescription = null,
+                        tint = Color(0xFF1B1B1F),
+                    )
+                }
+                Spacer(Modifier.width(9.dp))
+                Text(
+                    text = title,
+                    fontSize = 13.sp,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+        }
+    }
+}

@@ -53,7 +53,7 @@ import top.yukonga.miuix.kmp.basic.Slider
 import top.yukonga.miuix.kmp.basic.SliderDefaults
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.preference.ArrowPreference
-import top.yukonga.miuix.kmp.preference.SwitchPreference
+import com.app.market.ui.component.UiverseSwitchPreference
 import top.yukonga.miuix.kmp.preference.WindowDropdownPreference
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import top.yukonga.miuix.kmp.utils.overScrollVertical
@@ -148,7 +148,7 @@ private fun ThemeSettingsContent(
                         isLast = false,
                         horizontalPadding = 0.dp,
                     ) {
-                        SwitchPreference(
+                        UiverseSwitchPreference(
                             title = stringResource(Res.string.theme_enable_blur),
                             summary = stringResource(Res.string.theme_enable_blur_summary),
                             checked = state.enableBlur,
@@ -163,7 +163,7 @@ private fun ThemeSettingsContent(
                     isLast = false,
                     horizontalPadding = 0.dp,
                 ) {
-                    SwitchPreference(
+                    UiverseSwitchPreference(
                         title = stringResource(Res.string.theme_floating_bottom_bar),
                         summary = stringResource(Res.string.theme_floating_bottom_bar_summary),
                         checked = state.enableFloatingBottomBar,
@@ -183,7 +183,7 @@ private fun ThemeSettingsContent(
                             isLast = false,
                             horizontalPadding = 0.dp,
                         ) {
-                            SwitchPreference(
+                            UiverseSwitchPreference(
                                 title = stringResource(Res.string.theme_enable_glass),
                                 summary = stringResource(Res.string.theme_enable_glass_summary),
                                 checked = state.enableFloatingBottomBarBlur,
@@ -199,7 +199,7 @@ private fun ThemeSettingsContent(
                     isLast = true,
                     horizontalPadding = 0.dp,
                 ) {
-                    SwitchPreference(
+                    UiverseSwitchPreference(
                         title = stringResource(Res.string.theme_navigation_badge),
                         summary = stringResource(Res.string.theme_navigation_badge_summary),
                         checked = state.enableNavigationBadge,
@@ -215,7 +215,7 @@ private fun ThemeSettingsContent(
                         modifier = Modifier.padding(top = PageVerticalPadding),
                         horizontalPadding = 0.dp,
                     ) {
-                        SwitchPreference(
+                        UiverseSwitchPreference(
                             title = stringResource(Res.string.theme_predictive_back),
                             summary = stringResource(Res.string.theme_predictive_back_summary),
                             checked = state.enablePredictiveBack,

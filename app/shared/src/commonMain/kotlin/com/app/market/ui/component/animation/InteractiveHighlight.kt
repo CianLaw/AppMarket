@@ -9,12 +9,19 @@ import androidx.compose.animation.core.VisibilityThreshold
 import androidx.compose.animation.core.spring
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.geometry.RoundRect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 import top.yukonga.miuix.kmp.blur.RuntimeShader
@@ -24,6 +31,8 @@ import top.yukonga.miuix.kmp.blur.isRuntimeShaderSupported
 internal class InteractiveHighlight(
     private val animationScope: CoroutineScope,
     private val position: (size: Size, offset: Offset) -> Offset = { _, offset -> offset },
+    /** 高亮必须跟着控件的圆角走，否则一点就是一块方形提亮。 */
+    private val cornerRadius: Dp = 0.dp,
 ) {
     private val pressProgressAnimationSpec = spring(0.5f, 300f, 0.001f)
     private val positionAnimationSpec = spring(0.5f, 300f, Offset.VisibilityThreshold)
@@ -35,6 +44,23 @@ internal class InteractiveHighlight(
     val modifier: Modifier = Modifier.drawWithContent {
         val progress = pressProgressAnimation.value
         if (progress > 0f) {
+            val radiusPx = cornerRadius.toPx()
+            val clip = if (radiusPx > 0f) {
+                Path().apply {
+                    addRoundRect(
+                        RoundRect(
+                            left = 0f,
+                            top = 0f,
+                            right = size.width,
+                            bottom = size.height,
+                            cornerRadius = CornerRadius(radiusPx, radiusPx),
+                        )
+                    )
+                }
+            } else {
+                Path().apply { addRect(Rect(0f, 0f, size.width, size.height)) }
+            }
+            clipPath(clip) {
             drawRect(Color.White.copy(alpha = 0.06f * progress), blendMode = BlendMode.Plus)
             val rawPosition = position(size, positionAnimation.value)
             val center = Offset(rawPosition.x.coerceIn(0f, size.width), rawPosition.y.coerceIn(0f, size.height))
@@ -56,6 +82,7 @@ internal class InteractiveHighlight(
                     ),
                     blendMode = BlendMode.Plus,
                 )
+            }
             }
         }
         drawContent()

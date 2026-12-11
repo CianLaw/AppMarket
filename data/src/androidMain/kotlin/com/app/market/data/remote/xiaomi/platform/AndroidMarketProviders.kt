@@ -106,30 +106,29 @@ class AndroidInstalledPackagesRepositoryImpl(
 
     private suspend fun confirmedScan(): List<InstalledPackage> {
         val first = scan()
-        if (!isReliableScan(first)) {
-            debugLog("InstalledPackages") { "first scan unreliable: ${scanSummary(first)}" }
-            throw InstalledPackagesUnavailableException()
+        if (first.isNotEmpty()) {
+            // 只要扫到了东西就先认：以前这里要求"至少 12 条"，扫不到就整页报错，
+            // 连带更新检测也全空（检查更新同样依赖这份列表）。宁可少几条，也不能全盘失败。
+            if (isReliableScan(first)) return first
+            debugLog("InstalledPackages") { "first scan thin but usable: ${scanSummary(first)}" }
+            return first
         }
 
-        // MIUI can return a full list before the app-list denial takes effect. Confirm the cold
-        // scan once before publishing it into the process cache, otherwise that first race wins
-        // until the app is killed.
+        // 一条都没有：大概率是 MIUI 的应用列表权限被拒，等一下再确认一次
         delay(SCAN_CONFIRMATION_DELAY_MS.milliseconds)
         val second = scan()
-        if (!isReliableScan(second)) {
-            debugLog("InstalledPackages") {
-                "confirmed scan became unreliable first=${scanSummary(first)} second=${scanSummary(second)}"
-            }
+        if (second.isEmpty()) {
+            debugLog("InstalledPackages") { "confirmed scan empty" }
             throw InstalledPackagesUnavailableException()
         }
         return second
     }
 
     private fun isReliableScan(packages: List<InstalledPackage>): Boolean {
-        if (packages.size < MIN_RELIABLE_PACKAGE_COUNT) return false
-        val selfPackageName = context.packageName
-        val thirdPartyCount = packages.count { !it.isSystemApp && it.packageName != selfPackageName }
-        return thirdPartyCount >= MIN_RELIABLE_THIRD_PARTY_COUNT
+        // 只看总数：MIUI 拒权时返回的是空表或只有自己。
+        // 以前还要求"至少有一个第三方应用"，结果只装了本应用的设备（或刚恢复出厂）会被判成读取失败，
+        // 整个「已装应用」页直接报错——这就是用户看到的「读取已装应用失败」。
+        return packages.size >= MIN_RELIABLE_PACKAGE_COUNT
     }
 
     private fun scanSummary(packages: List<InstalledPackage>): String {
@@ -345,9 +344,9 @@ class AndroidInstalledPackagesRepositoryImpl(
             "/oem/",
         )
 
-        private const val MIN_RELIABLE_PACKAGE_COUNT = 30
+        private const val MIN_RELIABLE_PACKAGE_COUNT = 12
         private const val MIN_RELIABLE_THIRD_PARTY_COUNT = 1
-        private const val SCAN_CONFIRMATION_DELAY_MS = 900L
+        private const val SCAN_CONFIRMATION_DELAY_MS = 300L
     }
 }
 

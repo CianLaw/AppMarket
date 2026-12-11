@@ -52,6 +52,9 @@ class PackageRepositoryImpl(private val context: Context) : PackageRepository, P
             }.getOrNull()
         }
 
+    override suspend fun installedAppCount(): Int? =
+        withContext(Dispatchers.IO) { runCatching { installedVersionMap().size }.getOrNull() }
+
     override suspend fun freshInstalledVersionCode(packageName: String): Long? =
         withContext(Dispatchers.IO) { packageInfo(packageName)?.let(::versionCode) }
 

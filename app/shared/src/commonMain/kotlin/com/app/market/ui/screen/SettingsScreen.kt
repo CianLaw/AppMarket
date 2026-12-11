@@ -72,6 +72,8 @@ import com.app.market.resources.update_history
 import com.app.market.resources.update_history_summary
 import com.app.market.resources.update_source
 import com.app.market.resources.update_source_summary
+import com.app.market.resources.fluid_cloud_summary
+import com.app.market.resources.fluid_cloud_title
 import com.app.market.resources.xiaomi_island_optimization
 import com.app.market.resources.xiaomi_island_optimization_summary
 import com.app.market.ui.component.MainTabScaffold
@@ -89,7 +91,7 @@ import top.yukonga.miuix.kmp.icon.MiuixIcons
 import top.yukonga.miuix.kmp.icon.extended.Back
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import top.yukonga.miuix.kmp.preference.ArrowPreference
-import top.yukonga.miuix.kmp.preference.SwitchPreference
+import com.app.market.ui.component.UiverseSwitchPreference
 import top.yukonga.miuix.kmp.preference.WindowDropdownPreference
 import top.yukonga.miuix.kmp.utils.overScrollVertical
 import top.yukonga.miuix.kmp.utils.scrollEndHaptic
@@ -151,21 +153,21 @@ fun SettingsTab(
                 item { SectionTitle(text = stringResource(Res.string.nav_updates)) }
                 item {
                     Card(modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp), cornerRadius = AppRadius.card) {
-                        SwitchPreference(
+                        UiverseSwitchPreference(
                             title = stringResource(Res.string.show_system_apps),
                             summary = stringResource(Res.string.show_system_apps_summary),
                             checked = updatesState.showSystemUpdates,
                             onCheckedChange = updatesViewModel::setShowSystemUpdates,
                         )
                         if (installerState.deltaUpdateSupported && selectedUpdateSource.capabilities.supportsDeltaUpdates) {
-                            SwitchPreference(
+                            UiverseSwitchPreference(
                                 title = stringResource(Res.string.installer_delta_update),
                                 summary = stringResource(Res.string.installer_delta_update_summary),
                                 checked = installerState.deltaUpdateEnabled,
                                 onCheckedChange = installerSettingsViewModel::setDeltaUpdateEnabled,
                             )
                             if (installerState.deltaUpdateEnabled) {
-                                SwitchPreference(
+                                UiverseSwitchPreference(
                                     title = stringResource(Res.string.installer_delta_fallback_notice),
                                     summary = stringResource(Res.string.installer_delta_fallback_notice_summary),
                                     checked = installerState.deltaFallbackNoticeEnabled,
@@ -202,7 +204,7 @@ fun SettingsTab(
                 item {
                     Card(modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp), cornerRadius = AppRadius.card) {
                         if (searchCapabilities.supportsSearchAdsFilter) {
-                            SwitchPreference(
+                            UiverseSwitchPreference(
                                 title = stringResource(Res.string.remove_search_ads),
                                 summary = stringResource(Res.string.remove_search_ads_summary),
                                 checked = updatesState.removeSearchAds,
@@ -210,7 +212,7 @@ fun SettingsTab(
                             )
                         }
                         if (searchCapabilities.supportsQuickAppFilter) {
-                            SwitchPreference(
+                            UiverseSwitchPreference(
                                 title = stringResource(Res.string.filter_quick_games),
                                 summary = stringResource(Res.string.filter_quick_games_summary),
                                 checked = updatesState.filterQuickGames,
@@ -218,7 +220,7 @@ fun SettingsTab(
                             )
                         }
                         if (searchCapabilities.supportsReservationFilter) {
-                            SwitchPreference(
+                            UiverseSwitchPreference(
                                 title = stringResource(Res.string.filter_reservation_apps),
                                 summary = stringResource(Res.string.filter_reservation_apps_summary),
                                 checked = updatesState.filterReservationApps,
@@ -233,7 +235,7 @@ fun SettingsTab(
                 item {
                     Card(modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp), cornerRadius = AppRadius.card) {
                         if (searchCapabilities.supportsPromotions) {
-                            SwitchPreference(
+                            UiverseSwitchPreference(
                                 title = stringResource(Res.string.show_promotions),
                                 summary = stringResource(Res.string.show_promotions_summary),
                                 checked = showPromotions,
@@ -241,7 +243,7 @@ fun SettingsTab(
                             )
                         }
                         if (searchCapabilities.supportsComments) {
-                            SwitchPreference(
+                            UiverseSwitchPreference(
                                 title = stringResource(Res.string.show_app_comments),
                                 summary = stringResource(Res.string.show_app_comments_summary),
                                 checked = showAppComments,
@@ -249,7 +251,7 @@ fun SettingsTab(
                             )
                         }
                         if (searchCapabilities.supportsSameDeveloperApps) {
-                            SwitchPreference(
+                            UiverseSwitchPreference(
                                 title = stringResource(Res.string.show_same_developer),
                                 summary = stringResource(Res.string.show_same_developer_summary),
                                 checked = showSameDeveloper,
@@ -259,14 +261,12 @@ fun SettingsTab(
                     }
                 }
             }
+            // 「下载中的应用」只在「我的」页概览卡里保留一个入口；这个分组剩下的都是安装器相关设置，
+            // 平台不支持安装能力时整组隐藏，避免出现一个空标题。
+            if (installerState.installationSupported) {
             item { SectionTitle(text = stringResource(Res.string.settings_section_download_install)) }
             item {
                 Card(modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp), cornerRadius = AppRadius.card) {
-                    ArrowPreference(
-                        title = stringResource(Res.string.downloading_apps),
-                        summary = stringResource(Res.string.downloading_apps_summary),
-                        onClick = onNavigateDownloadingApps,
-                    )
                     if (installerState.installationSupported) {
                         ArrowPreference(
                             title = stringResource(Res.string.saved_packages),
@@ -279,7 +279,7 @@ fun SettingsTab(
                             onClick = onNavigateInstaller,
                         )
                         if (installerState.focusNotificationSupported) {
-                            SwitchPreference(
+                            UiverseSwitchPreference(
                                 // OS3 带岛胶囊称「超级岛」，OS2 仅焦点通知
                                 title = stringResource(
                                     if (installerState.xiaomiIslandSupported) {
@@ -293,8 +293,17 @@ fun SettingsTab(
                                 onCheckedChange = installerSettingsViewModel::setXiaomiIslandOptimizationEnabled,
                             )
                         }
+                        if (installerState.fluidCloudSupported) {
+                            UiverseSwitchPreference(
+                                title = stringResource(Res.string.fluid_cloud_title),
+                                summary = stringResource(Res.string.fluid_cloud_summary),
+                                checked = installerState.fluidCloudEnabled,
+                                onCheckedChange = installerSettingsViewModel::setFluidCloudEnabled,
+                            )
+                        }
                     }
                 }
+            }
             }
             item { SectionTitle(text = stringResource(Res.string.general)) }
             item {
@@ -308,7 +317,7 @@ fun SettingsTab(
                         selectedIndex = homePageOptions.indexOf(homePage).coerceAtLeast(0),
                         onSelectedIndexChange = { updatesViewModel.setHomePage(homePageOptions[it]) },
                     )
-                    SwitchPreference(
+                    UiverseSwitchPreference(
                         title = stringResource(Res.string.strip_name_subtitle),
                         summary = stringResource(Res.string.strip_name_subtitle_summary),
                         checked = stripAppNameSubtitle,

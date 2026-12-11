@@ -1,5 +1,7 @@
 package com.app.market.ui.screen
 
+import androidx.compose.ui.draw.dropShadow
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.Animatable
@@ -151,12 +153,14 @@ import com.app.market.resources.update
 import com.app.market.resources.video_play
 import com.app.market.resources.view_more
 import com.app.market.resources.view_offer
+import com.app.market.ui.component.SkeletonAppDetail
 import com.app.market.ui.component.AppActionButton
 import com.app.market.ui.component.AppAsyncImage
 import com.app.market.ui.component.AppButton
 import com.app.market.ui.component.AppIcon
 import com.app.market.ui.component.AppVideoViewer
 import com.app.market.ui.component.CollapsibleMarketScaffold
+import com.app.market.ui.component.FloatingInstallBar
 import com.app.market.ui.component.CollapsibleSection
 import com.app.market.ui.component.LoadingBox
 import com.app.market.ui.component.PageVerticalPadding
@@ -398,32 +402,6 @@ fun AppDetailScreen(
                             )
                         }
                     }
-                    if (current != null && actionKind != null) {
-                        DetailActionButton(
-                            packageName = current.app.packageName,
-                            actionText = actionText,
-                            actionKind = actionKind,
-                            downloadStateProvider = currentDownloadState,
-                            enabled = actionKind == AppActionKind.OPEN || !current.app.isDownloadBlocked(),
-                            onAction = {
-                                when (actionKind) {
-                                    AppActionKind.OPEN -> viewModel.openApp(current.app)
-                                    AppActionKind.INSTALL, AppActionKind.UPDATE -> viewModel.install(current.app)
-                                    AppActionKind.RESERVE -> Unit
-                                }
-                            },
-                            onResumeDownload = {
-                                when (actionKind) {
-                                    AppActionKind.OPEN -> viewModel.redownload(current.app)
-                                    AppActionKind.INSTALL, AppActionKind.UPDATE -> viewModel.install(current.app)
-                                    AppActionKind.RESERVE -> Unit
-                                }
-                            },
-                            onInstallDownloaded = viewModel::installDownloaded,
-                            onCancel = viewModel::cancelDownload,
-                            minHeight = 32.dp,
-                        )
-                    }
                     if (current != null) {
                         DetailMoreMenu(
                             canOpenOtherAppStore = canOpenOtherAppStore,
@@ -495,8 +473,10 @@ fun AppDetailScreen(
                     start = innerPadding.calculateStartPadding(layoutDirection),
                     end = innerPadding.calculateEndPadding(layoutDirection),
                     top = innerPadding.calculateTopPadding() + PageVerticalPadding,
-                    bottom = innerPadding.calculateBottomPadding() + PageVerticalPadding,
+                    // 给底部悬浮安装条留出位置：条高 54 + 外边距
+                    bottom = innerPadding.calculateBottomPadding() + PageVerticalPadding + 76.dp,
                 )
+                Box(modifier = Modifier.fillMaxSize()) {
                 Crossfade(
                     targetState = phase,
                     modifier = Modifier
@@ -506,7 +486,12 @@ fun AppDetailScreen(
                     label = "detail",
                 ) { target ->
                     when (target) {
-                        DetailPhase.Loading -> LoadingBox(Modifier.fillMaxSize())
+                        // 骨架屏：详情要拉好几次接口（基础信息 / 简介 / 截图），先把版面形状摆出来。
+                        DetailPhase.Loading -> SkeletonAppDetail(
+                            Modifier
+                                .fillMaxSize()
+                                .padding(horizontal = 20.dp, vertical = 24.dp),
+                        )
                         DetailPhase.Error -> Box(
                             modifier = Modifier
                                 .fillMaxSize()
@@ -549,6 +534,33 @@ fun AppDetailScreen(
                             )
                         }
                     }
+                }
+                // 底部悬浮安装条：详情页滚到哪都看得到下载进度
+                if (current != null && actionKind != null) {
+                    FloatingInstallBar(
+                        state = currentDownloadState.value,
+                        actionText = actionText,
+                        actionKind = actionKind,
+                        enabled = actionKind == AppActionKind.OPEN || !current.app.isDownloadBlocked(),
+                        onAction = {
+                            when (actionKind) {
+                                AppActionKind.OPEN -> viewModel.openApp(current.app)
+                                AppActionKind.INSTALL, AppActionKind.UPDATE -> viewModel.install(current.app)
+                                AppActionKind.RESERVE -> Unit
+                            }
+                        },
+                        onResume = {
+                            when (actionKind) {
+                                AppActionKind.OPEN -> viewModel.redownload(current.app)
+                                AppActionKind.INSTALL, AppActionKind.UPDATE -> viewModel.install(current.app)
+                                AppActionKind.RESERVE -> Unit
+                            }
+                        },
+                        onInstall = { viewModel.installDownloaded(current.app.packageName) },
+                        onCancel = viewModel::cancelDownload,
+                        modifier = Modifier.align(Alignment.BottomCenter),
+                    )
+                }
                 }
             }
 
@@ -602,7 +614,6 @@ private fun AppDetailContent(
     val reserveText = stringResource(Res.string.reserve)
     val previewTitle = stringResource(Res.string.preview)
     val promotionsTitle = stringResource(Res.string.featured_offers)
-    val appInfoTitle = stringResource(Res.string.app_info)
     val historicalVersionsLabel = stringResource(Res.string.historical_versions)
     val historicalVersionsSummary = stringResource(Res.string.historical_versions_summary)
 
@@ -630,7 +641,6 @@ private fun AppDetailContent(
     // 离线规则生成，进入页面即有，不需要点开才计算
     val smartBrief = rememberSmartBrief(current)
     // 长区块默认收起，避免详情页一屏塞满；点「展开」看全部
-    var appInfoExpanded by rememberSaveable(current.app.appId) { mutableStateOf(false) }
     var commentsExpanded by rememberSaveable(current.app.appId) { mutableStateOf(false) }
     val stripNameSubtitle = LocalStripAppNameSubtitle.current
     val uriHandler = LocalUriHandler.current
@@ -668,42 +678,10 @@ private fun AppDetailContent(
         }
 
         item(key = "smart_brief") {
-            SmartBriefCard(brief = smartBrief)
-        }
-
-        val showPromotionsSection = showPromotions && current.promotions.isNotEmpty()
-        if (showPromotionsSection || current.videos.isNotEmpty() || current.screenshots.isNotEmpty() || introduction.isNotBlank()) {
-            item(key = "preview") {
-                PreviewAndIntroductionSection(
-                    current = current,
-                    showPromotions = showPromotionsSection,
-                    promotionsTitle = promotionsTitle,
-                    screenshotsTitle = previewTitle,
-                    screenshotRatios = screenshotRatios,
-                    hiddenScreenshot = hiddenScreenshot,
-                    onExpandScreenshot = onExpandScreenshot,
-                    onScreenshotCardPositioned = onScreenshotCardPositioned,
-                    onPlayVideo = onPlayVideo,
-                    playingVideoUrl = playingVideoUrl,
-                    onVideoCardPositioned = onVideoCardPositioned,
-                    introduction = introduction,
-                    onOpenPromotion = {
-                        promotionSheetIndex = it
-                        showPromotionSheet = true
-                    },
-                    onSaveImage = saveImage,
-                )
-            }
-        }
-
-        item(key = "appinfo") {
-            CollapsibleSection(
-                title = appInfoTitle,
-                icon = MiuixIcons.Info,
-                expanded = appInfoExpanded,
-                onToggle = { appInfoExpanded = !appInfoExpanded },
-            ) {
-                Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
+            // 「应用信息」不再单开一块：包名/版本/更新时间这些直接并进摘要卡尾部，
+            // 少一个折叠块，页面短一截。
+            SmartBriefCard(brief = smartBrief) {
+                Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
                     InfoLine(packageNameLabel, current.app.packageName)
                     InfoLine(versionLabel, current.app.versionName)
                     if (current.updateTime > 0L) {
@@ -738,6 +716,31 @@ private fun AppDetailContent(
                         )
                     }
                 }
+            }
+        }
+
+        val showPromotionsSection = showPromotions && current.promotions.isNotEmpty()
+        if (showPromotionsSection || current.videos.isNotEmpty() || current.screenshots.isNotEmpty() || introduction.isNotBlank()) {
+            item(key = "preview") {
+                PreviewAndIntroductionSection(
+                    current = current,
+                    showPromotions = showPromotionsSection,
+                    promotionsTitle = promotionsTitle,
+                    screenshotsTitle = previewTitle,
+                    screenshotRatios = screenshotRatios,
+                    hiddenScreenshot = hiddenScreenshot,
+                    onExpandScreenshot = onExpandScreenshot,
+                    onScreenshotCardPositioned = onScreenshotCardPositioned,
+                    onPlayVideo = onPlayVideo,
+                    playingVideoUrl = playingVideoUrl,
+                    onVideoCardPositioned = onVideoCardPositioned,
+                    introduction = introduction,
+                    onOpenPromotion = {
+                        promotionSheetIndex = it
+                        showPromotionSheet = true
+                    },
+                    onSaveImage = saveImage,
+                )
             }
         }
 
@@ -1139,9 +1142,6 @@ private fun PreviewAndIntroductionSection(
                     text = screenshotsTitle,
                     insideMargin = PaddingValues(horizontal = 28.dp, vertical = 0.dp),
                 )
-                val readyPrefix = current.screenshots
-                    .indexOfFirst { !screenshotRatios.containsKey(it.url) }
-                    .let { if (it < 0) current.screenshots.size else it }
                 LazyRow(
                     modifier = Modifier.height(PREVIEW_ITEM_HEIGHT),
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -1159,8 +1159,22 @@ private fun PreviewAndIntroductionSection(
                         )
                     }
                     itemsIndexed(
-                        current.screenshots.take(readyPrefix),
-                        key = { _, shot -> shot.url }) { index, shot ->
+                        current.screenshots,
+                        key = { _, shot -> shot.url },
+                    ) { index, shot ->
+                        val ratio = screenshotRatios[shot.url]
+                        if (ratio == null) {
+                            // 宽高比还在预取：先铺一块同尺寸占位，别留一片白。
+                            // 原来这里是 take(readyPrefix)，第一张没就绪就整条横滑区都不渲染，
+                            // 于是进详情页先看到「预览」标题下面空四秒。
+                            Box(
+                                modifier = Modifier
+                                    .height(PREVIEW_ITEM_HEIGHT)
+                                    .aspectRatio(0.75f)
+                                    .squircleClip(16.dp)
+                                    .background(MiuixTheme.colorScheme.onSurface.copy(alpha = 0.07f)),
+                            )
+                        } else {
                         SaveableImageBox(
                             url = shot.expandedUrl,
                             fileName = "${current.app.packageName}_screenshot_${index + 1}",
@@ -1173,7 +1187,7 @@ private fun PreviewAndIntroductionSection(
                             }
                             Screenshot(
                                 screenshot = shot,
-                                ratio = screenshotRatios.getValue(shot.url),
+                                ratio = ratio,
                                 modifier = Modifier
                                     // positionInRoot 不受父容器裁剪影响；boundsInRoot 会把半可见卡片裁成半张
                                     .onGloballyPositioned {
@@ -1182,6 +1196,7 @@ private fun PreviewAndIntroductionSection(
                                     .graphicsLayer { alpha = if (index == hiddenScreenshot) 0f else 1f }
                                     .squircleClip(16.dp),
                             )
+                        }
                         }
                     }
                 }
@@ -1467,7 +1482,21 @@ private fun IntroductionSummary(
             .padding(horizontal = 12.dp)
             .fillMaxWidth(),
     ) {
-        Card(Modifier.fillMaxWidth(), insideMargin = PaddingValues(16.dp), cornerRadius = AppRadius.card) {
+        Card(
+            Modifier
+                .fillMaxWidth()
+                // 简介块是最常看的一块平面，加一层柔和外阴影 + 顶部高光，别让它贴在背景上
+                .dropShadow(
+                    shape = RoundedCornerShape(AppRadius.card),
+                    shadow = androidx.compose.ui.graphics.shadow.Shadow(
+                        radius = 14.dp,
+                        color = androidx.compose.ui.graphics.Color.Black,
+                        alpha = 0.22f,
+                    ),
+                ),
+            insideMargin = PaddingValues(16.dp),
+            cornerRadius = AppRadius.card,
+        ) {
             Column(Modifier.fillMaxWidth()) {
                 Text(
                     text = text,
@@ -2081,5 +2110,11 @@ private fun InfoLine(
     }
 }
 
-private fun formatRating(score: Double): String =
-    ((score * 10).roundToInt() / 10.0).toString()
+/**
+ * 各商店评分口径不同：小米/OPPO 这类给 10 分制，豌豆荚给 5 分制。
+ * 统一折算到 5 分制再显示，否则列表里「★ 6.3」和「★ 4.9」并排，看着像两个体系。
+ */
+private fun formatRating(rawScore: Double): String {
+    val score = if (rawScore > 5.0) rawScore / 2.0 else rawScore
+    return ((score * 10).roundToInt() / 10.0).toString()
+}

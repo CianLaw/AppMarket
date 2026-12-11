@@ -113,6 +113,16 @@ class AndroidUiPlatform(
             runCatching { saveImage(url, fileName) }.getOrDefault(ImageSaveResult.Failed)
         }
 
+    override suspend fun setWallpaper(url: String): Boolean = withContext(Dispatchers.IO) {
+        runCatching {
+            val bitmap = URL(url).openStream().use { stream ->
+                android.graphics.BitmapFactory.decodeStream(stream)
+            } ?: return@runCatching false
+            android.app.WallpaperManager.getInstance(context).setBitmap(bitmap)
+            true
+        }.getOrDefault(false)
+    }
+
     private fun saveImage(url: String, fileName: String): ImageSaveResult {
         val connection = (URL(url).openConnection() as HttpURLConnection).apply {
             connectTimeout = 15_000

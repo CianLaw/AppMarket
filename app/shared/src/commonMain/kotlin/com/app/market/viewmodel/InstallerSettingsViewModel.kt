@@ -26,6 +26,8 @@ data class InstallerSettingsUiState(
     val focusNotificationSupported: Boolean = false,
     val xiaomiIslandSupported: Boolean = false,
     val xiaomiIslandOptimizationEnabled: Boolean = false,
+    val fluidCloudSupported: Boolean = false,
+    val fluidCloudEnabled: Boolean = true,
     val installationSupported: Boolean = false,
     val installerCandidates: List<InstallerCandidate> = emptyList(),
     val thirdPartyInstallerPackage: String = "",
@@ -83,6 +85,8 @@ class InstallerSettingsViewModel(
             focusNotificationSupported = controller.focusNotificationSupported(),
             xiaomiIslandSupported = controller.xiaomiIslandSupported(),
             xiaomiIslandOptimizationEnabled = controller.xiaomiIslandOptimizationEnabled(),
+            fluidCloudSupported = controller.fluidCloudSupported(),
+            fluidCloudEnabled = controller.fluidCloudEnabled(),
             installationSupported = installationSupported,
             installerCandidates = candidates,
             thirdPartyInstallerPackage = selectedPackage,
@@ -171,5 +175,10 @@ class InstallerSettingsViewModel(
     fun setXiaomiIslandOptimizationEnabled(enabled: Boolean) {
         _uiState.update { it.copy(xiaomiIslandOptimizationEnabled = enabled) }
         viewModelScope.launch { controller.setXiaomiIslandOptimizationEnabled(enabled) }
+    }
+
+    fun setFluidCloudEnabled(enabled: Boolean) {
+        _uiState.update { it.copy(fluidCloudEnabled = enabled) }
+        viewModelScope.launch { controller.setFluidCloudEnabled(enabled) }
     }
 }

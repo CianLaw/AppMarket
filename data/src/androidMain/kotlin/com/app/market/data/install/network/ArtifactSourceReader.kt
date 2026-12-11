@@ -18,6 +18,7 @@ import io.ktor.http.URLProtocol
 import io.ktor.http.isSuccess
 import io.ktor.utils.io.readAvailable
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.ensureActive
 import java.io.File
 import java.io.FileOutputStream
@@ -85,13 +86,13 @@ internal class ArtifactSourceReader(
             throw InstallPipelineException(InstallFailureCode.NETWORK, "Only HTTPS package URLs are allowed")
         }
         try {
-            stageRemoteAttempt(source, target, expectedSize, checksum, onBytes)
+            attemptWithMirror(source, target, expectedSize, checksum, onBytes)
         } catch (_: StaleStagingException) {
             // 暂存与远端不一致：清空重下一次；仍不一致按完整性错误上抛
             target.delete()
             onBytes(0L)
             try {
-                stageRemoteAttempt(source, target, expectedSize, checksum, onBytes)
+                attemptWithMirror(source, target, expectedSize, checksum, onBytes)
             } catch (_: StaleStagingException) {
                 target.delete()
                 throw InstallPipelineException(
@@ -100,6 +101,45 @@ internal class ArtifactSourceReader(
                 )
             }
         }
+    }
+
+    /**
+     * 先直连，失败再换镜像。
+     *
+     * GitHub 的 release 资产在国内经常连不上、或者只有几百字节每秒（同一个包在机房能跑到
+     * 200KB/s，到手机上就掉到个位数），所以直连抛错时用公共加速镜像重来一次。
+     * 镜像也失败就把**原始**错误抛出去，报错信息才贴近真实原因。
+     */
+    private suspend fun attemptWithMirror(
+        source: InstallSource.Remote,
+        target: File,
+        expectedSize: Long,
+        checksum: String,
+        onBytes: suspend (Long) -> Unit,
+    ) {
+        try {
+            stageRemoteAttempt(source, target, expectedSize, checksum, onBytes)
+        } catch (error: Exception) {
+            if (error is CancellationException) throw error
+            // 校验不一致不是网络问题，换镜像也没用
+            if (error is StaleStagingException) throw error
+            val mirrored = githubMirror(source) ?: throw error
+            try {
+                stageRemoteAttempt(mirrored, target, expectedSize, checksum, onBytes)
+            } catch (mirrorError: Exception) {
+                if (mirrorError is CancellationException) throw mirrorError
+                throw error
+            }
+        }
+    }
+
+    /** GitHub 直链（含 302 之后的资产域名）换成公共加速镜像；不是 GitHub 就返回 null。 */
+    private fun githubMirror(source: InstallSource.Remote): InstallSource.Remote? {
+        val url = source.url
+        val isGithub = url.startsWith("https://github.com/", ignoreCase = true) ||
+            url.contains("githubusercontent.com", ignoreCase = true)
+        if (!isGithub) return null
+        return source.copy(url = GITHUB_MIRROR_PREFIX + url)
     }
 
     /** 全新下载用滚动摘要；续传改为完成后整文件校验一次，避免恢复前先重放已下载的几百 MB。 */
@@ -116,12 +156,40 @@ internal class ArtifactSourceReader(
         val rollingDigest = checksum.takeIf { verifiesChecksum && existing == 0L }?.let(::messageDigest)
         var transferred = existing
         if (existing > 0L) onBytes(existing)
-        if (expectedSize <= 0L || transferred < expectedSize) {
+        if (expectedSize <= 0L) {
             transferred = fetchRemote(source, target, transferred, expectedSize, rollingDigest, onBytes)
+        } else {
+            // 移动网络上长连接经常在几十兆处被无声掐断：channel 读到 EOF 就返回，
+            // 状态码还是 206，看起来像"下完了"。以前这里直接判 INTEGRITY，界面上
+            // 就变成「安装失败 Incomplete artifact ... 10076160/23059626」。
+            // 现在按断点续传重连，最多 5 轮，每轮都从已有字节继续 Range。
+            var stalls = 0
+            while (transferred < expectedSize) {
+                val before = transferred
+                transferred = try {
+                    fetchRemote(source, target, before, expectedSize, rollingDigest, onBytes)
+                } catch (error: Exception) {
+                    if (error is CancellationException) throw error
+                    if (error is StaleStagingException) throw error
+                    val retryable = error !is InstallPipelineException ||
+                        error.code == InstallFailureCode.NETWORK
+                    if (!retryable || ++stalls > MAX_RESUME_ATTEMPTS) throw error
+                    delay(RESUME_BACKOFF_MS * stalls)
+                    before
+                }
+                if (transferred >= expectedSize) break
+                if (transferred <= before) {
+                    if (++stalls > MAX_RESUME_ATTEMPTS) break
+                    delay(RESUME_BACKOFF_MS * stalls)
+                } else {
+                    stalls = 0
+                    delay(RESUME_BACKOFF_MS)
+                }
+            }
         }
         if (expectedSize > 0L && transferred != expectedSize) {
             throw InstallPipelineException(
-                InstallFailureCode.INTEGRITY,
+                InstallFailureCode.NETWORK,
                 "Incomplete artifact ${target.name}: $transferred/$expectedSize",
             )
         }
@@ -367,5 +435,12 @@ internal class ArtifactSourceReader(
 
     private companion object {
         const val IO_BUFFER_SIZE = 128 * 1024
+
+        /** 实测支持 Range、能直出 APK 的公共镜像。 */
+        const val GITHUB_MIRROR_PREFIX = "https://gh-proxy.com/"
+
+        /** 断流后最多续传几轮，以及每轮的退避基数（ms）。 */
+        const val MAX_RESUME_ATTEMPTS = 5
+        const val RESUME_BACKOFF_MS = 600L
     }
 }

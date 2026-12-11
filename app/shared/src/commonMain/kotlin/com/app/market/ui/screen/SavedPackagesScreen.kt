@@ -42,6 +42,7 @@ import com.app.market.resources.installing_short
 import com.app.market.resources.no_saved_packages
 import com.app.market.resources.saved_package_delete_confirm
 import com.app.market.resources.saved_packages
+import com.app.market.ui.component.AppListSkeleton
 import com.app.market.ui.component.AppCompactButton
 import com.app.market.ui.component.AppIcon
 import com.app.market.ui.component.AppTextButton
@@ -97,7 +98,7 @@ fun SavedPackagesScreen(
             ),
         ) {
             when {
-                state.loading -> item(key = "loading") { LoadingBox(Modifier.fillParentMaxSize()) }
+                state.loading -> item(key = "loading") { AppListSkeleton(Modifier.fillParentMaxSize()) }
                 state.packages.isEmpty() -> item(key = "empty") {
                     Box(
                         modifier = Modifier.fillParentMaxSize(),

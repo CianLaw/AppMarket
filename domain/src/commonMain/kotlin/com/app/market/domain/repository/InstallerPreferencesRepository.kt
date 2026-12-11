@@ -28,4 +28,11 @@ interface InstallerPreferencesRepository {
     fun xiaomiIslandSupported(): Boolean
     suspend fun xiaomiIslandOptimizationEnabled(): Boolean
     suspend fun setXiaomiIslandOptimizationEnabled(enabled: Boolean)
+
+    /** ColorOS 流体云（Android 16 实况通知）是否可用；桌面等环境返回 false。 */
+    fun fluidCloudSupported(): Boolean = false
+
+    /** 下载进度是否上流体云。默认开，用户可在设置里关掉。 */
+    suspend fun fluidCloudEnabled(): Boolean = true
+    suspend fun setFluidCloudEnabled(enabled: Boolean) = Unit
 }

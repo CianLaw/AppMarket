@@ -40,6 +40,10 @@ data class UpdatesUiState(
     val filterQuickGames: Boolean = false,
     val filterReservationApps: Boolean = false,
     val updates: List<MarketAppInfo> = emptyList(),
+    /** 本机扫到的应用数量，null 表示没读到（用来区分「没更新」和「没扫到」）。 */
+    val scannedCount: Int? = null,
+    /** 本次检查中有响应的商店来源数量。 */
+    val sourceCount: Int = 0,
 )
 
 /** Raw (unfiltered) update-check result. The visible [UpdatesUiState] is derived from this + prefs. */
@@ -48,6 +52,8 @@ private data class RawUpdates(
     val checkFailed: Boolean = false,
     val appListPermissionRequired: Boolean = false,
     val all: List<MarketAppInfo> = emptyList(),
+    val scannedCount: Int? = null,
+    val sourceCount: Int = 0,
 )
 
 class UpdatesViewModel(
@@ -146,6 +152,8 @@ class UpdatesViewModel(
             it.copy(loading = true, checkFailed = false, appListPermissionRequired = false)
         }
         checkJob = viewModelScope.launch {
+            val scanned = runCatching { packages.installedAppCount() }.getOrNull()
+            _raw.update { it.copy(scannedCount = scanned, sourceCount = 0) }
             try {
                 var latestLiveUpdates: List<MarketAppInfo>? = null
                 multiSourceUpdatesFlow().collect { updates ->
@@ -213,6 +221,7 @@ class UpdatesViewModel(
                 }
             }
         }
+        _raw.update { it.copy(sourceCount = succeeded) }
         if (succeeded == 0 && failed > 0) throw IllegalStateException("所有来源都无法检查更新")
     }
 
@@ -269,6 +278,8 @@ class UpdatesViewModel(
             filterQuickGames = filterGames,
             filterReservationApps = filterReservations,
             updates = visible,
+            scannedCount = raw.scannedCount,
+            sourceCount = raw.sourceCount,
         )
     }
 }

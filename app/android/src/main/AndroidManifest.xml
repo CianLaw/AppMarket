@@ -21,6 +21,7 @@
         android:name="android.permission.INSTALL_PACKAGES"
         tools:ignore="ProtectedPermissions" />
     <uses-permission android:name="android.permission.UPDATE_PACKAGES_WITHOUT_USER_ACTION" />
+    <uses-permission android:name="android.permission.SET_WALLPAPER" />
     <uses-permission android:name="com.xiaomi.permission.ACCESS_SECURITY_DEVICE_CREDENTIAL" />
     <uses-permission
         android:name="android.permission.QUERY_ALL_PACKAGES"
@@ -60,6 +61,7 @@
         </intent>
     </queries>
     <application
+        android:enableOnBackInvokedCallback="true"
         android:name=".MarketApplication"
         android:allowBackup="false"
         android:dataExtractionRules="@xml/data_extraction_rules"

@@ -41,6 +41,8 @@ import com.app.market.resources.installing_short
 import com.app.market.resources.no_historical_versions
 import com.app.market.resources.retry
 import com.app.market.resources.waiting_install_confirmation
+import com.app.market.ui.component.LinearSweepBar
+import com.app.market.ui.component.AppListSkeleton
 import com.app.market.ui.component.AppCompactButton
 import com.app.market.ui.component.AppTextButton
 import com.app.market.ui.component.CardSegmentContainer
@@ -104,7 +106,7 @@ fun HistoricalVersionsScreen(
             ),
         ) {
             if (state.loading) {
-                item(key = "loading") { LoadingBox(Modifier.fillParentMaxSize()) }
+                item(key = "loading") { AppListSkeleton(Modifier.fillParentMaxSize()) }
             } else if (state.items.isEmpty() && state.errorMessage.isBlank()) {
                 item(key = "empty") {
                     Box(Modifier.fillParentMaxSize(), contentAlignment = Alignment.Center) {
@@ -160,7 +162,20 @@ fun HistoricalVersionsScreen(
             }
 
             if (state.loadingMore) {
-                item(key = "loading-more") { LoadingBox(Modifier.fillMaxWidth().padding(20.dp)) }
+                item(key = "loading-more") {
+                    Box(
+                        modifier = Modifier.fillMaxWidth().padding(vertical = 18.dp),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        LinearSweepBar(
+                            progress = 1f,
+                            active = true,
+                            color = MiuixTheme.colorScheme.primary,
+                            trackColor = MiuixTheme.colorScheme.onSurface.copy(alpha = 0.08f),
+                            width = 96.dp,
+                        )
+                    }
+                }
             }
         }
     }

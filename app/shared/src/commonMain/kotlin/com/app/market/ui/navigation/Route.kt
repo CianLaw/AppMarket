@@ -70,6 +70,10 @@ sealed interface Route : NavKey {
     @Serializable
     data object UpdatesPage : Route
 
+    /** 4K 壁纸墙。 */
+    @Serializable
+    data object Wallpapers : Route
+
     /** GitHub 开源专区（独立于商店来源体系）。 */
     @Serializable
     data object OpenSource : Route

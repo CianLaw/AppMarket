@@ -69,6 +69,7 @@ import com.app.market.ui.component.AppButton
 import com.app.market.ui.component.AppIcon
 import com.app.market.ui.component.HidingMainTabScaffold
 import com.app.market.ui.component.LoadingBox
+import com.app.market.ui.component.SkeletonFeaturedCard
 import com.app.market.ui.component.PageVerticalPadding
 import com.app.market.ui.theme.LocalEnableFloatingBottomBar
 import com.app.market.ui.util.appDisplayName
@@ -150,12 +151,20 @@ fun TodayTab(
             label = "today",
         ) { loading ->
             if (loading) {
-                LoadingBox(
-                    Modifier.fillMaxSize().padding(
-                        top = topPadding + PageVerticalPadding,
-                        bottom = bottomPadding + PageVerticalPadding,
-                    ),
-                )
+                // 骨架屏：先按真实卡片形状占位，内容回来再整体替换，避免一整屏转圈干等。
+                Column(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(
+                            start = 12.dp,
+                            end = 12.dp,
+                            top = topPadding + PageVerticalPadding,
+                            bottom = bottomPadding + PageVerticalPadding,
+                        ),
+                    verticalArrangement = Arrangement.spacedBy(20.dp),
+                ) {
+                    repeat(2) { SkeletonFeaturedCard() }
+                }
                 return@Crossfade
             }
             LazyVerticalGrid(

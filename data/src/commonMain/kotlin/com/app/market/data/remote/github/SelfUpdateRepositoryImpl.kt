@@ -51,10 +51,31 @@ internal class SelfUpdateRepositoryImpl(
         }
     }
 
+    override suspend fun ignoredVersion(): String =
+        preferences.read(UpdatePreferenceKeys.SelfUpdateIgnoredVersion).orEmpty()
+
+    override suspend fun setIgnoredVersion(version: String) {
+        if (version.isBlank()) {
+            preferences.remove(UpdatePreferenceKeys.SelfUpdateIgnoredVersion)
+        } else {
+            preferences.put(UpdatePreferenceKeys.SelfUpdateIgnoredVersion, version)
+        }
+    }
+
     override suspend fun checkLatest(currentVersion: String): SelfUpdateResult =
         withContext(Dispatchers.Default) {
             val repo = updateSource()
+            // 没配自己的仓库就走内置清单：开箱就能检查更新，不用先教用户去填 owner/repo。
+            // 配了仓库则以用户为准，内置清单完全不参与。
             if (repo.isBlank()) {
+                val builtIn = runCatching { fetchBuiltInManifest() }.getOrNull()
+                if (builtIn != null) {
+                    return@withContext if (isNewer(builtIn.versionName, currentVersion)) {
+                        SelfUpdateResult.Available(builtIn)
+                    } else {
+                        SelfUpdateResult.UpToDate(currentVersion)
+                    }
+                }
                 return@withContext SelfUpdateResult.Failed(
                     "update source not configured",
                     AppFailureCode.NOT_CONFIGURED,
@@ -165,9 +186,37 @@ internal class SelfUpdateRepositoryImpl(
         return if (parts.size == 2) parts.joinToString("/") else ""
     }
 
+    /**
+     * 内置更新清单。
+     *
+     * 是一段可以被覆盖写入的公开文本（TextDB），内容形如：
+     * `{"versionName":"2.9.19","apkUrl":"https://…/Wanxiang-v2.9.19.apk","apkSize":23009798,"notes":"…"}`
+     * 每次发版只改这一份文本，所有装过旧版的用户点「检查更新」就能直接下载安装。
+     */
+    private suspend fun fetchBuiltInManifest(): SelfUpdateInfo {
+        val response = http.get(BUILT_IN_MANIFEST)
+        if (response.status != HttpStatusCode.OK) throw AppFailure(AppFailureCode.UNKNOWN)
+        val obj = json.parseToJsonElement(response.bodyAsText()) as? JsonObject
+            ?: throw AppFailure(AppFailureCode.BAD_RESPONSE)
+        fun text(key: String): String =
+            (obj[key] as? JsonPrimitive)?.contentOrNull.orEmpty()
+        val version = text("versionName").trim()
+        if (version.isBlank()) throw AppFailure(AppFailureCode.BAD_RESPONSE)
+        return SelfUpdateInfo(
+            versionName = version,
+            releaseUrl = text("releaseUrl"),
+            notes = text("notes"),
+            apkUrl = text("apkUrl"),
+            apkSize = (obj["apkSize"] as? JsonPrimitive)?.longOrNull ?: 0L,
+        )
+    }
+
     private companion object {
         const val API_BASE = "https://api.github.com"
         const val UNGH_BASE = "https://ungh.cc"
+
+        /** 内置更新清单地址（可覆盖写入的公开文本，返回 JSON）。 */
+        const val BUILT_IN_MANIFEST = "https://api.textdb.online/wanxiang_appmarket_release"
     }
 }
 

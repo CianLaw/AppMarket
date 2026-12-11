@@ -26,6 +26,7 @@ internal data class InstallTaskRecord(
     val sessionId: Int? = null,
     val externalInstallerPackage: String? = null,
     val errorMessage: String = "",
+    val resolvedPackageName: String? = null,
     val modifiedAt: Long = System.currentTimeMillis(),
 )
 
@@ -60,6 +61,17 @@ internal class InstallTaskStore(
         scheduleFlush()
         updated
     }
+
+    /** 记住「占位键 → APK 里的真实包名」，进程重启后详情页也认得出已安装。 */
+    suspend fun rememberResolved(key: String, packageName: String) {
+        if (key.isBlank() || packageName.isBlank() || key == packageName) return
+        runCatching { preferences.put(resolvedKey(key), packageName) }
+    }
+
+    suspend fun resolvedFor(key: String): String? =
+        runCatching { preferences.read(resolvedKey(key)) }
+            .getOrNull()
+            ?.takeIf { it.isNotBlank() }
 
     suspend fun remove(id: String) = mutex.withLock {
         loaded().removeAll { it.id == id }
@@ -104,6 +116,7 @@ internal class InstallTaskStore(
         savedPackageId?.let { put("savedPackageId", it) }
         sessionId?.let { put("sessionId", it) }
         externalInstallerPackage?.let { put("externalInstallerPackage", it) }
+        resolvedPackageName?.let { put("resolvedPackageName", it) }
         put("modifiedAt", modifiedAt)
     }
 
@@ -120,6 +133,7 @@ internal class InstallTaskStore(
             savedPackageId = optString("savedPackageId").takeIf { it.isNotBlank() },
             sessionId = if (has("sessionId")) optInt("sessionId") else null,
             externalInstallerPackage = optString("externalInstallerPackage").takeIf { it.isNotBlank() },
+            resolvedPackageName = optString("resolvedPackageName").takeIf { it.isNotBlank() },
             modifiedAt = optLong("modifiedAt"),
         )
     }
@@ -155,7 +169,7 @@ internal class InstallTaskStore(
             versionCode = optLong("versionCode"),
             icon = optString("icon"),
             artifacts = artifacts,
-            saveToDownloads = optBoolean("saveToDownloads", true),
+            saveToDownloads = optBoolean("saveToDownloads", false),
             sourceSavedPackageId = optString("sourceSavedPackageId").takeIf { it.isNotBlank() },
             marketSource = AppSource.fromToken(optString("marketSource")),
         )
@@ -236,5 +250,7 @@ internal class InstallTaskStore(
     private companion object {
         const val FLUSH_DELAY_MS = 150L
         val RecordsKey = StringPreferenceKey("installer_tasks", "records")
+
+        fun resolvedKey(key: String) = StringPreferenceKey("installer_resolved", key)
     }
 }

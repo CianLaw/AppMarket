@@ -77,6 +77,14 @@ class TodayViewModel(
         if (snapshot.feed.items.isEmpty()) loadTodayData() else loadMore()
     }
 
+    /** 下拉刷新：整份 feed 从头拉一遍，旧数据留在屏上直到新数据回来。 */
+    fun refresh() {
+        val snapshot = _uiState.value
+        if (snapshot.feedLoading || snapshot.feedLoadingMore) return
+        sourceGeneration += 1
+        loadTodayData()
+    }
+
     private suspend fun loadAggregatedPage(generation: Long, replace: Boolean) {
         if (replace) {
             nextPageBySource.clear()

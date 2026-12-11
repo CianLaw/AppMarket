@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -62,6 +63,8 @@ import com.app.market.resources.ignore_permanent
 import com.app.market.resources.nav_updates
 import com.app.market.resources.no_change_log
 import com.app.market.resources.no_updates
+import com.app.market.resources.updates_scan_failed
+import com.app.market.resources.updates_scan_summary
 import com.app.market.resources.num_updates_pending
 import com.app.market.resources.update
 import com.app.market.resources.update_all
@@ -69,6 +72,7 @@ import com.app.market.resources.update_check_failed
 import com.app.market.resources.updates_title
 import com.app.market.resources.version_transition
 import com.app.market.resources.version_transition_label
+import com.app.market.ui.component.SkeletonAppList
 import com.app.market.ui.component.AppActionButton
 import com.app.market.ui.component.AppButton
 import com.app.market.ui.component.AppIcon
@@ -79,6 +83,7 @@ import com.app.market.ui.component.PageVerticalPadding
 import com.app.market.ui.model.AppActionKind
 import com.app.market.ui.util.appDisplayName
 import com.app.market.ui.util.formatSize
+import com.app.market.viewmodel.UpdatesUiState
 import com.app.market.viewmodel.UpdatesViewModel
 import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.koinInject
@@ -91,7 +96,6 @@ import top.yukonga.miuix.kmp.icon.extended.Back
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import top.yukonga.miuix.kmp.utils.overScrollVertical
 import top.yukonga.miuix.kmp.utils.scrollEndHaptic
-import com.app.market.ui.component.edgeFade
 
 @Composable
 fun UpdatesTab(
@@ -132,7 +136,11 @@ fun UpdatesTab(
                 .then(backdropModifier), label = "updates"
         ) { target ->
             when (target) {
-                UpdatesContent.Loading -> LoadingBox(Modifier.fillMaxSize().padding(listPadding))
+                // 骨架屏：七个源一起查的时候更慢，先摆出结果行的形状，别让人对着转圈等。
+                UpdatesContent.Loading -> SkeletonAppList(
+                    count = 7,
+                    modifier = Modifier.fillMaxSize().padding(listPadding),
+                )
                 UpdatesContent.PermissionRequired -> AppListPermissionRequiredState(
                     modifier = Modifier.fillMaxSize().padding(listPadding),
                     uiPlatform = uiPlatform,
@@ -145,7 +153,8 @@ fun UpdatesTab(
 
                 UpdatesContent.Empty -> UpdatesHint(
                     stringResource(Res.string.no_updates),
-                    listPadding
+                    listPadding,
+                    detail = scanSummary(state),
                 )
 
                 UpdatesContent.Cards -> UpdatesCardList(
@@ -185,7 +194,7 @@ private fun UpdatesCardList(
     }
     LazyColumn(
         state = listState,
-        modifier = modifier.edgeFade(MiuixTheme.colorScheme.surface, top = 4.dp, bottom = 26.dp),
+        modifier = modifier,
         verticalArrangement = Arrangement.spacedBy(0.dp),
         contentPadding = listPadding,
     ) {
@@ -488,17 +497,34 @@ internal fun updateSizeText(app: MarketAppInfo) = buildAnnotatedString {
 }
 
 @Composable
-private fun UpdatesHint(text: String, padding: PaddingValues) {
+private fun UpdatesHint(text: String, padding: PaddingValues, detail: String? = null) {
     Box(
         modifier = Modifier.fillMaxSize().padding(padding),
         contentAlignment = Alignment.Center,
     ) {
-        Text(
-            text = text,
-            color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-            style = MiuixTheme.textStyles.main,
-        )
+        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+            Text(
+                text = text,
+                color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                style = MiuixTheme.textStyles.main,
+            )
+            if (!detail.isNullOrBlank()) {
+                Spacer(Modifier.height(6.dp))
+                Text(
+                    text = detail,
+                    color = MiuixTheme.colorScheme.onSurfaceVariantSummary.copy(alpha = 0.6f),
+                    style = MiuixTheme.textStyles.footnote1,
+                )
+            }
+        }
     }
+}
+
+/** 「没更新」和「没扫到应用」在界面上原本长得一模一样，这里把扫描结果摊开。 */
+@Composable
+private fun scanSummary(state: UpdatesUiState): String? {
+    val count = state.scannedCount ?: return stringResource(Res.string.updates_scan_failed)
+    return stringResource(Res.string.updates_scan_summary, count, state.sourceCount)
 }
 
 @Composable

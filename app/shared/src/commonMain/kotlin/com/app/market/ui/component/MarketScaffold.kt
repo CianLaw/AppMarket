@@ -1,5 +1,6 @@
 package com.app.market.ui.component
 
+import androidx.compose.foundation.basicMarquee
 import com.app.market.ui.component.CircleBackButton
 import androidx.compose.animation.core.Animatable
 import androidx.compose.foundation.background
@@ -30,6 +31,9 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.graphics.BlendMode
+import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
@@ -180,8 +184,21 @@ fun CollapsibleContentTopAppBar(
                         translationY = compactTitleTranslationY.value
                     },
             ) {
+                // 只有真的放不下才滚。原来的 basicMarquee 是无条件开启的，四个字的「星布谷地」
+                // 也会被截成「星布」→「谷地」来回抽，看着像故障。
+                val needsMarquee = remember(title) { titleNeedsMarquee(title) }
                 Text(
                     text = title,
+                    modifier = if (needsMarquee) {
+                        Modifier.basicMarquee(
+                            iterations = Int.MAX_VALUE,
+                            velocity = CompactTitleMarqueeVelocity,
+                            initialDelayMillis = 900,
+                            repeatDelayMillis = 1400,
+                        )
+                    } else {
+                        Modifier
+                    },
                     color = MiuixTheme.colorScheme.onSurface,
                     fontSize = MiuixTheme.textStyles.title3.fontSize,
                     fontWeight = FontWeight.Medium,
@@ -395,28 +412,110 @@ fun MarketScaffold(
 ) {
     val scrollBehavior = MiuixScrollBehavior()
     val backdrop = rememberBlurBackdrop()
-    val blurActive = backdrop != null
-    val barColor = if (blurActive) Color.Transparent else MiuixTheme.colorScheme.surface
+    val surfaceColor = MiuixTheme.colorScheme.surface
+    val density = LocalDensity.current
+    // 顶栏永远透明，压在它上面的是「从上往下逐渐消失」的模糊带：
+    // 列表滚到顶栏底下时是慢慢化开，而不是撞上一条硬边。
+    val topFadeHeight = with(density) { WindowInsets.statusBars.getTop(density).toDp() } +
+        TopAppBarDefaults.CollapsedHeight + 16.dp
+    val bottomFadeHeight = with(density) { WindowInsets.navigationBars.getBottom(density).toDp() } + 40.dp
+    // 滚过这么点距离，顶部的模糊就完全显出来；不滚的时候是干净的
+    val fadeTriggerPx = with(density) { 44.dp.toPx() }
 
     Scaffold(
         modifier = modifier,
         topBar = {
-            BlurredBar(backdrop = backdrop, blurActive = blurActive) {
-                AdaptiveTopAppBar(
-                    title = title,
-                    color = barColor,
-                    scrollBehavior = scrollBehavior,
-                    navigationIcon = {
-                        CircleBackButton(onClick = onBack)
-                    },
-                    actions = actions,
-                    bottomContent = { bottomContent(scrollBehavior) },
+            Box {
+                EdgeFade(
+                    height = topFadeHeight,
+                    top = true,
+                    backdrop = backdrop,
+                    surfaceColor = surfaceColor,
                 )
+                BlurredBar(backdrop = backdrop, blurActive = false) {
+                    AdaptiveTopAppBar(
+                        title = title,
+                        color = Color.Transparent,
+                        scrollBehavior = scrollBehavior,
+                        navigationIcon = {
+                            CircleBackButton(onClick = onBack)
+                        },
+                        actions = actions,
+                        bottomContent = { bottomContent(scrollBehavior) },
+                    )
+                }
             }
         },
     ) { innerPadding ->
         val backdropModifier = if (backdrop != null) Modifier.layerBackdrop(backdrop) else Modifier
-        content(innerPadding, backdropModifier, scrollBehavior)
+        Box(modifier = Modifier.fillMaxSize()) {
+            content(innerPadding, backdropModifier, scrollBehavior)
+            EdgeFade(
+                height = bottomFadeHeight,
+                top = false,
+                backdrop = backdrop,
+                surfaceColor = surfaceColor,
+                modifier = Modifier.align(Alignment.BottomCenter),
+            )
+        }
+    }
+}
+
+/**
+ * 一条「渐进模糊」带：顶上（或底下）最实，越往中间越透，最后完全消失。
+ *
+ * 设备不支持 RuntimeShader 时退化成同方向的渐变遮罩——看起来是一样的，只是不糊。
+ * 它只处理背景，不遮挡自己上方的文字，所以调用方要把它画在标题下面。
+ */
+@Composable
+internal fun EdgeFade(
+    height: Dp,
+    top: Boolean,
+    backdrop: top.yukonga.miuix.kmp.blur.LayerBackdrop?,
+    surfaceColor: Color,
+    modifier: Modifier = Modifier,
+    alpha: () -> Float = { 1f },
+) {
+    val fadeBrush = if (top) {
+        Brush.verticalGradient(
+            0f to surfaceColor.copy(alpha = 1f),
+            0.74f to surfaceColor.copy(alpha = 1f),
+            0.9f to surfaceColor.copy(alpha = 0.55f),
+            1f to surfaceColor.copy(alpha = 0f),
+        )
+    } else {
+        // 底部：从完全透明慢慢沉到背景色。分段多一点，才不会在深色背景上
+        // 出现一条水平硬边——之前列表最后一行就是被这条线齐齐切掉的。
+        Brush.verticalGradient(
+            0f to surfaceColor.copy(alpha = 0f),
+            0.28f to surfaceColor.copy(alpha = 0.42f),
+            0.55f to surfaceColor.copy(alpha = 0.78f),
+            0.8f to surfaceColor.copy(alpha = 0.96f),
+            1f to surfaceColor.copy(alpha = 1f),
+        )
+    }
+    Box(
+        modifier = modifier
+            .fillMaxWidth()
+            .height(height)
+            .graphicsLayer { this.alpha = alpha() },
+    ) {
+        if (backdrop != null) {
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .then(
+                        if (top) Modifier.progressiveBarBlur(backdrop)
+                        else Modifier.progressiveBottomBarBlur(backdrop)
+                    ),
+            )
+            // 模糊层自己是硬边的，底部再盖一层渐变把它接住
+            if (!top) {
+                Box(modifier = Modifier.fillMaxSize().background(fadeBrush))
+            }
+        } else {
+            Box(modifier = Modifier.fillMaxSize().background(fadeBrush))
+        }
     }
 }
 
@@ -436,26 +535,86 @@ fun MainTabScaffold(
 ) {
     val scrollBehavior = MiuixScrollBehavior()
     val backdrop = rememberBlurBackdrop()
-    val blurActive = backdrop != null
-    val barColor = if (blurActive) Color.Transparent else MiuixTheme.colorScheme.surface
+    val surfaceColor = MiuixTheme.colorScheme.surface
+    val density = LocalDensity.current
+    val topFadeHeight = with(density) { WindowInsets.statusBars.getTop(density).toDp() } +
+        TopAppBarDefaults.CollapsedHeight + 16.dp
+    val bottomFadeHeight = with(density) { WindowInsets.navigationBars.getBottom(density).toDp() } + 40.dp
+    // 滚过这么点距离，顶部的模糊就完全显出来；不滚的时候是干净的
+    val fadeTriggerPx = with(density) { 44.dp.toPx() }
 
     Scaffold(
         topBar = {
-            BlurredBar(backdrop = backdrop, blurActive = blurActive) {
-                AdaptiveTopAppBar(
-                    title = title,
-                    color = barColor,
-                    scrollBehavior = scrollBehavior,
-                    navigationIcon = navigationIcon,
-                    actions = actions,
+            Box {
+                EdgeFade(
+                    height = topFadeHeight,
+                    top = true,
+                    backdrop = backdrop,
+                    surfaceColor = surfaceColor,
                 )
+                BlurredBar(backdrop = backdrop, blurActive = false) {
+                    AdaptiveTopAppBar(
+                        title = title,
+                        color = Color.Transparent,
+                        scrollBehavior = scrollBehavior,
+                        navigationIcon = navigationIcon,
+                        actions = actions,
+                    )
+                }
             }
         },
     ) { innerPadding ->
         val backdropModifier = if (backdrop != null) Modifier.layerBackdrop(backdrop) else Modifier
-        content(innerPadding.calculateTopPadding(), backdropModifier, scrollBehavior)
+        Box(modifier = Modifier.fillMaxSize()) {
+            content(innerPadding.calculateTopPadding(), backdropModifier, scrollBehavior)
+            EdgeFade(
+                height = bottomFadeHeight,
+                top = false,
+                backdrop = backdrop,
+                surfaceColor = surfaceColor,
+                modifier = Modifier.align(Alignment.BottomCenter),
+            )
+        }
     }
 }
+
+/** 顶栏遮罩底部的柔化带高度，避免在深色背景上出现一条硬边。 */
+private val BarSoftenHeight = 44.dp
+
+/**
+ * 自上而下把绘制结果擦成透明（[startFraction] 之后开始衰减）。
+ * 用 DstIn 做 alpha 蒙版，模糊层的矩形底边才不会露出一条直线。
+ */
+private fun Modifier.fadeOutBottom(startFraction: Float = 0.5f): Modifier =
+    this
+        .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
+        .drawWithContent {
+            drawContent()
+            drawRect(
+                brush = Brush.verticalGradient(
+                    0f to Color.Black,
+                    startFraction.coerceIn(0f, 1f) to Color.Black,
+                    1f to Color.Transparent,
+                ),
+                blendMode = BlendMode.DstIn,
+            )
+        }
+
+/** 自下而上擦成透明，用于底部悬浮栏上沿。 */
+private fun Modifier.fadeOutTop(startFraction: Float = 0.5f): Modifier =
+    this
+        .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
+        .drawWithContent {
+            drawContent()
+            drawRect(
+                brush = Brush.verticalGradient(
+                    0f to Color.Transparent,
+                    (1f - startFraction).coerceIn(0f, 1f) to Color.Black,
+                    1f to Color.Black,
+                ),
+                blendMode = BlendMode.DstIn,
+            )
+        }
 
 /** Feed top bar: collapsing large title, no compact title. Collapsed overlay is a progressive blur when RuntimeShader is available, otherwise the status-bar dim gradient. */
 @Composable
@@ -479,6 +638,13 @@ fun HidingMainTabScaffold(
     // 悬浮顶栏那一行（不含状态栏）的高度，收起的标题和实底都按它对齐。
     val statusBarHeight = with(density) { WindowInsets.statusBars.getTop(density).toDp() }
     val collapsedBarHeight = statusBarHeight + 56.dp
+    // 没显式给底部过渡高度时，用「导航栏 + 40dp」兜底：
+    // 否则底栏是浮层，它下面会直接露出列表内容，看起来像被切了一刀。
+    val resolvedBottomHeight = if (bottomTransitionHeight > 0.dp) {
+        bottomTransitionHeight
+    } else {
+        with(density) { WindowInsets.navigationBars.getBottom(density).toDp() } + 40.dp
+    }
 
     Scaffold(
         modifier = modifier,
@@ -525,27 +691,38 @@ fun HidingMainTabScaffold(
                         overflow = TextOverflow.Ellipsis,
                     )
                 }
-                if (useProgressiveBlur) {
-                    Box(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(statusBarGradientHeight)
-                            .graphicsLayer { alpha = scrollBehavior.state.collapsedFraction }
-                            .progressiveBarBlur(backdrop),
-                    )
-                } else {
-                    Box(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(statusBarGradientHeight)
-                            .graphicsLayer { alpha = scrollBehavior.state.collapsedFraction }
-                            .background(
+                // 顶部遮罩必须盖满整条悬浮栏，并在下方多留一段渐隐。
+                // 以前只盖状态栏高度（56dp），在深色模式下就是一条硬边黑杠，
+                // 列表里的图标滚到那儿会被齐齐切掉。
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(collapsedBarHeight + BarSoftenHeight)
+                        .graphicsLayer { alpha = scrollBehavior.state.collapsedFraction },
+                ) {
+                    val mask = Modifier
+                        .fillMaxWidth()
+                        .height(collapsedBarHeight + BarSoftenHeight)
+                    if (useProgressiveBlur) {
+                        // 关键：模糊本身是个矩形，矩形底边天然是一条硬线。
+                        // 之前靠下面再垫一条渐变去接，接不住——底边那一像素仍是 78% 的黑。
+                        // 这里直接给模糊层套一层垂直 alpha 蒙版，让它自己淡出到全透明。
+                        Box(
+                            modifier = mask
+                                .progressiveBarBlur(backdrop)
+                                .fadeOutBottom(startFraction = 0.55f),
+                        )
+                    } else {
+                        Box(
+                            modifier = mask.background(
                                 Brush.verticalGradient(
-                                    0f to surfaceColor.copy(alpha = 0.8f),
+                                    0f to surfaceColor.copy(alpha = 0.78f),
+                                    0.55f to surfaceColor.copy(alpha = 0.55f),
                                     1f to surfaceColor.copy(alpha = 0f),
                                 )
                             ),
-                    )
+                        )
+                    }
                 }
             }
         },
@@ -553,15 +730,17 @@ fun HidingMainTabScaffold(
         val backdropModifier = if (backdrop != null) Modifier.layerBackdrop(backdrop) else Modifier
         Box(modifier = Modifier.fillMaxSize()) {
             content(innerPadding.calculateTopPadding(), backdropModifier, scrollBehavior)
-            if (bottomTransitionHeight > 0.dp) {
+            if (resolvedBottomHeight > 0.dp) {
                 Box(
                     modifier = Modifier
                         .align(Alignment.BottomCenter)
                         .fillMaxWidth()
-                        .height(bottomTransitionHeight)
+                        .height(resolvedBottomHeight)
                         .then(
                             if (useProgressiveBlur) {
-                                Modifier.progressiveBottomBarBlur(backdrop)
+                                Modifier
+                                    .progressiveBottomBarBlur(backdrop)
+                                    .fadeOutTop(startFraction = 0.45f)
                             } else {
                                 Modifier.background(
                                     Brush.verticalGradient(
@@ -630,4 +809,19 @@ fun SectionTitle(
         modifier = modifier,
         insideMargin = PaddingValues(start = 28.dp, top = topPadding, end = 28.dp, bottom = 8.dp),
     )
+}
+
+/** 折叠顶栏标题跑马灯速度：慢一点，长名字也能一段段读完。 */
+private val CompactTitleMarqueeVelocity = 26.dp
+
+/**
+ * 折叠标题是否真的需要跑马灯。
+ *
+ * 用字宽估算而不是等布局结果：标题栏在展开/折叠动画里宽度会变，用 `didOverflowWidth`
+ * 会把动画中间的「窄」当成溢出，于是短标题也滚起来。这里按全角 1em、半角 0.55em 折算，
+ * 超过一屏可用宽度（约 150dp，360dp 屏扣掉返回键和三颗操作按钮）才判定需要滚动。
+ */
+private fun titleNeedsMarquee(title: String): Boolean {
+    val em = title.sumOf { ch -> if (ch.code > 0x2E80) 1.0 else 0.55 }
+    return em * 19.0 > 150.0
 }

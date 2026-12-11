@@ -28,6 +28,7 @@ import com.app.market.resources.Res
 import com.app.market.resources.back
 import com.app.market.resources.profile_remove
 import com.app.market.ui.component.AppIcon
+import com.app.market.ui.component.EdgeFadeScaffold
 import com.app.market.ui.component.PageVerticalPadding
 import com.app.market.ui.util.formatSize
 import org.jetbrains.compose.resources.stringResource
@@ -60,17 +61,10 @@ fun LibraryListScreen(
     onBack: () -> Unit,
 ) {
     val scrollBehavior = MiuixScrollBehavior()
-    Scaffold(
-        topBar = {
-            SmallTopAppBar(
-                title = title,
-                scrollBehavior = scrollBehavior,
-                navigationIcon = {
-                    CircleBackButton(onClick = onBack)
-                },
-            )
-        },
-    ) { innerPadding ->
+    EdgeFadeScaffold(
+        title = title,
+        onBack = onBack,
+    ) { innerPadding, backdropModifier ->
         if (items.isEmpty()) {
             Box(
                 modifier = Modifier
@@ -84,11 +78,12 @@ fun LibraryListScreen(
                     style = MiuixTheme.textStyles.main,
                 )
             }
-            return@Scaffold
+            return@EdgeFadeScaffold
         }
         LazyColumn(
             modifier = Modifier
                 .fillMaxSize()
+                .then(backdropModifier)
                 .scrollEndHaptic()
                 .overScrollVertical()
                 .nestedScroll(scrollBehavior.nestedScrollConnection),

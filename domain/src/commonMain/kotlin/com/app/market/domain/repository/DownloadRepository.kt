@@ -20,4 +20,7 @@ interface DownloadRepository {
     fun cancel(packageName: String, versionCode: Long)
     fun clear(packageName: String)
     fun consumePendingUserAction()
+
+    /** 开源仓库任务下载后解析出的真实包名，用于判断"是否已安装"；默认没有。 */
+    suspend fun resolvedPackageName(key: String): String? = null
 }

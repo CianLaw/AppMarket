@@ -42,6 +42,16 @@ import com.app.market.domain.model.opensource.OpenSourceBrowsePage
 import com.app.market.resources.Res
 import com.app.market.resources.opensource_all
 import com.app.market.resources.opensource_cat_ai
+import com.app.market.resources.opensource_cat_browser
+import com.app.market.resources.opensource_cat_filemanager
+import com.app.market.resources.opensource_cat_gallery
+import com.app.market.resources.opensource_cat_keyboard
+import com.app.market.resources.opensource_cat_notes
+import com.app.market.resources.opensource_cat_podcast
+import com.app.market.resources.opensource_cat_rss
+import com.app.market.resources.opensource_cat_terminal
+import com.app.market.resources.opensource_cat_video
+import com.app.market.resources.opensource_cat_widget
 import com.app.market.resources.opensource_cat_apps
 import com.app.market.resources.opensource_cat_desktop
 import com.app.market.resources.opensource_cat_dev
@@ -60,6 +70,7 @@ import com.app.market.resources.opensource_search_hint
 import com.app.market.resources.opensource_searching
 import com.app.market.resources.opensource_title
 import com.app.market.resources.search_button
+import com.app.market.ui.component.PillChip
 import com.app.market.ui.component.AppAsyncImage
 import com.app.market.ui.component.RepoAvatar
 import com.app.market.ui.component.AppButton
@@ -74,12 +85,17 @@ import top.yukonga.miuix.kmp.basic.ButtonDefaults
 import top.yukonga.miuix.kmp.basic.Card
 import top.yukonga.miuix.kmp.basic.InfiniteProgressIndicator
 import top.yukonga.miuix.kmp.basic.InputField
-import top.yukonga.miuix.kmp.basic.MiuixScrollBehavior
 import top.yukonga.miuix.kmp.basic.Scaffold
 import top.yukonga.miuix.kmp.basic.SmallTopAppBar
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.theme.MiuixTheme
-import com.app.market.ui.component.edgeFade
+import com.app.market.ui.component.EdgeFadeScaffold
+import androidx.compose.ui.platform.LocalUriHandler
+import com.app.market.ui.component.pressScale
+import com.app.market.resources.opensource_list_end
+import com.app.market.resources.opensource_open_github
+import com.app.market.resources.opensource_load_failed
+import com.app.market.resources.opensource_more_on_github
 
 /**
  * 开源专区：GitHub 仓库浏览。
@@ -95,7 +111,6 @@ fun OpenSourceScreen(
 ) {
     val repository = koinInject<OpenSourceRepository>()
     val scope = rememberCoroutineScope()
-    val scrollBehavior = MiuixScrollBehavior()
     val listState = rememberLazyListState()
     val featured = remember { repository.featured() }
     val categories = remember { listOf(ALL_CATEGORY) + repository.browseCategories() }
@@ -108,6 +123,8 @@ fun OpenSourceScreen(
     var total by remember { mutableLongStateOf(0L) }
     var loading by remember { mutableStateOf(false) }
     var loadingMore by remember { mutableStateOf(false) }
+    var loadError by remember { mutableStateOf(false) }
+    val uriHandler = LocalUriHandler.current
     var searchMode by remember { mutableStateOf(false) }
     var emptyResult by remember { mutableStateOf(false) }
     var failureCode by remember { mutableStateOf<AppFailureCode?>(null) }
@@ -136,10 +153,17 @@ fun OpenSourceScreen(
         emptyResult = false
         loadingMore = false
         if (next == ALL_CATEGORY) {
+            // 以前这里直接把列表清空、只显示 28 条内置精选，滑两下就见底。
+            // 现在「全部」也走真实分页，和其他分类一样能一直往下翻。
             items = emptyList()
             page = 0
-            hasMore = false
             total = 0
+            hasMore = false
+            loading = true
+            scope.launch {
+                applyBrowse(repository.browse(ALL_CATEGORY, 1), append = false)
+                loading = false
+            }
             return
         }
         loading = true
@@ -171,6 +195,15 @@ fun OpenSourceScreen(
         }
     }
 
+    // 首屏就把「全部」的第一页拉回来，别让人先看到一小撮精选
+    LaunchedEffect(Unit) {
+        if (category == ALL_CATEGORY && items.isEmpty()) {
+            loading = true
+            applyBrowse(repository.browse(ALL_CATEGORY, 1), append = false)
+            loading = false
+        }
+    }
+
     // 滚到底自动翻下一页（GitHub 搜索最多 1000 条）
     LaunchedEffect(listState, hasMore, category, searchMode) {
         snapshotFlow {
@@ -183,7 +216,13 @@ fun OpenSourceScreen(
                 if (atBottom && hasMore && !loading && !loadingMore && !searchMode) {
                     loadingMore = true
                     scope.launch {
-                        applyBrowse(repository.browse(category, page + 1), append = true)
+                        // 这里以前没有 try/catch：GitHub 限流或断网时协程直接抛掉，
+                        // loadingMore 永远停在 true，底部转圈不停、hasMore 不变，
+                        // 表现就是"越滑越到底、但永远滑不到底"。
+                        loadError = false
+                        runCatching { repository.browse(category, page + 1) }
+                            .onSuccess { applyBrowse(it, append = true) }
+                            .onFailure { loadError = true }
                         loadingMore = false
                     }
                 }
@@ -192,24 +231,20 @@ fun OpenSourceScreen(
 
     val visible = when {
         searchMode -> items
-        category == ALL_CATEGORY -> featured
+        // 网络还没回来 / 离线时，用内置精选兜底，页面不会是空的
+        items.isEmpty() && category == ALL_CATEGORY -> featured
         else -> items
     }
 
-    Scaffold(
-        topBar = {
-            SmallTopAppBar(
-                title = stringResource(Res.string.opensource_title),
-                scrollBehavior = scrollBehavior,
-                navigationIcon = { onBack?.let { CircleBackButton(onClick = it) } },
-            )
-        },
-    ) { innerPadding ->
+    EdgeFadeScaffold(
+        title = stringResource(Res.string.opensource_title),
+        onBack = onBack,
+    ) { innerPadding, backdropModifier ->
         LazyColumn(
             state = listState,
             modifier = Modifier
                 .fillMaxSize()
-                .edgeFade(MiuixTheme.colorScheme.surface, top = 6.dp, bottom = 26.dp),
+                .then(backdropModifier),
             contentPadding = PaddingValues(
                 top = innerPadding.calculateTopPadding(),
                 bottom = innerPadding.calculateBottomPadding() + 24.dp,
@@ -247,18 +282,10 @@ fun OpenSourceScreen(
                 ) {
                     items(categories) { item ->
                         val selected = !searchMode && item == category
-                        Text(
+                        PillChip(
                             text = categoryLabel(item),
-                            color = if (selected) MiuixTheme.colorScheme.onPrimary else MiuixTheme.colorScheme.onSurface,
-                            style = MiuixTheme.textStyles.body2,
-                            modifier = Modifier
-                                .clip(RoundedCornerShape(50))
-                                .background(
-                                    if (selected) MiuixTheme.colorScheme.primary
-                                    else MiuixTheme.colorScheme.surfaceContainer
-                                )
-                                .clickable { loadCategory(item) }
-                                .padding(horizontal = 14.dp, vertical = 7.dp),
+                            selected = selected,
+                            onClick = { loadCategory(item) },
                         )
                     }
                 }
@@ -269,7 +296,9 @@ fun OpenSourceScreen(
                         loading -> stringResource(Res.string.opensource_searching)
                         failureCode != null -> failureText
                         searchMode && emptyResult -> stringResource(Res.string.opensource_empty_result)
-                        category == ALL_CATEGORY && !searchMode ->
+                        // 只有真的在显示内置精选（离线兜底）时才提这句，
+                        // 否则「全部」已经是网络流，还标着「精选 N 个」会自相矛盾
+                        category == ALL_CATEGORY && !searchMode && items.isEmpty() ->
                             stringResource(Res.string.opensource_featured_note, featured.size)
                         total > 0 -> stringResource(Res.string.opensource_result_count, total)
                         else -> ""
@@ -296,6 +325,44 @@ fun OpenSourceScreen(
                     }
                 }
             }
+            if (!loadingMore && !searchMode) {
+                item(key = "list_end") {
+                    // GitHub 搜索 API 无论如何只给前 1000 条（page × per_page ≤ 1000），
+                    // 这不是我们没"搬完"，是接口的硬上限；到底了说清楚，并给一条去 GitHub 的路。
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 20.dp, vertical = 16.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        Text(
+                            text = if (loadError) {
+                                stringResource(Res.string.opensource_load_failed)
+                            } else {
+                                stringResource(Res.string.opensource_list_end, "GitHub")
+                            },
+                            color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                            style = MiuixTheme.textStyles.footnote1,
+                        )
+                        Text(
+                            text = stringResource(Res.string.opensource_more_on_github),
+                            color = MiuixTheme.colorScheme.primary,
+                            style = MiuixTheme.textStyles.body2,
+                            modifier = Modifier
+                                .pressScale(0.96f)
+                                .clickable {
+                                    uriHandler.openUri(
+                                        "https://github.com/search?q=" +
+                                            java.net.URLEncoder.encode(
+                                                if (category == ALL_CATEGORY) "stars:>1000" else "topic:$category",
+                                                "UTF-8",
+                                            ) + "&type=repositories&s=stars&o=desc"
+                                    )
+                                },
+                        )
+                    }
+                }
+            }
         }
     }
 }
@@ -315,11 +382,23 @@ private fun categoryLabel(key: String): String = when (key) {
     "security" -> stringResource(Res.string.opensource_cat_security)
     "ai" -> stringResource(Res.string.opensource_cat_ai)
     "desktop" -> stringResource(Res.string.opensource_cat_desktop)
+    "browser" -> stringResource(Res.string.opensource_cat_browser)
+    "rss" -> stringResource(Res.string.opensource_cat_rss)
+    "notes" -> stringResource(Res.string.opensource_cat_notes)
+    "filemanager" -> stringResource(Res.string.opensource_cat_filemanager)
+    "terminal" -> stringResource(Res.string.opensource_cat_terminal)
+    "keyboard" -> stringResource(Res.string.opensource_cat_keyboard)
+    "video" -> stringResource(Res.string.opensource_cat_video)
+    "gallery" -> stringResource(Res.string.opensource_cat_gallery)
+    "podcast" -> stringResource(Res.string.opensource_cat_podcast)
+    "widget" -> stringResource(Res.string.opensource_cat_widget)
     else -> key
 }
 
 @Composable
 private fun OpenSourceRow(app: OpenSourceApp, onClick: () -> Unit) {
+    // 把分类写进副标题：原来筛选 chip 选完，列表看不出任何区别，像是没生效。
+    val categoryText = if (app.category.isNotBlank()) categoryLabel(app.category) else ""
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -356,6 +435,10 @@ private fun OpenSourceRow(app: OpenSourceApp, onClick: () -> Unit) {
                 Spacer(Modifier.height(4.dp))
                 Text(
                     text = buildString {
+                        if (categoryText.isNotEmpty()) {
+                            append(categoryText)
+                            append(" · ")
+                        }
                         append(app.repo)
                         if (app.stars > 0) {
                             append(" · ★ ")

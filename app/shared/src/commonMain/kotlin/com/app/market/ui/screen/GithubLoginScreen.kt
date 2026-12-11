@@ -1,19 +1,18 @@
 package com.app.market.ui.screen
 
-import com.app.market.ui.component.CircleBackButton
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
@@ -33,7 +32,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.app.market.domain.repository.GithubAccountRepository
 import com.app.market.resources.Res
-import com.app.market.resources.back
 import com.app.market.resources.profile_github_sign_in_local
 import com.app.market.resources.profile_github_sign_in_token
 import com.app.market.resources.profile_github_signing_in
@@ -47,27 +45,22 @@ import com.app.market.resources.profile_github_why_body
 import com.app.market.resources.profile_github_why_title
 import com.app.market.resources.profile_sign_in_failed
 import com.app.market.resources.profile_signed_in_as
-import com.app.market.ui.component.PageVerticalPadding
+import com.app.market.ui.component.EdgeFadeScaffold
+import com.app.market.ui.theme.AppRadius
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.koinInject
 import top.yukonga.miuix.kmp.basic.Card
-import top.yukonga.miuix.kmp.basic.Icon
-import top.yukonga.miuix.kmp.basic.IconButton
-import top.yukonga.miuix.kmp.basic.MiuixScrollBehavior
-import top.yukonga.miuix.kmp.basic.Scaffold
-import top.yukonga.miuix.kmp.basic.SmallTopAppBar
 import top.yukonga.miuix.kmp.basic.Text
-import top.yukonga.miuix.kmp.icon.MiuixIcons
-import top.yukonga.miuix.kmp.icon.extended.Back
 import top.yukonga.miuix.kmp.theme.MiuixTheme
-import com.app.market.ui.theme.AppRadius
 
 /**
  * GitHub 账号登录。
  *
  * 用 Personal Access Token 而不是 OAuth 跳转：客户端里不存任何 Client Secret，
  * 用户自己在 GitHub 生成只读 token 粘贴进来即可，token 只保存在本机。
+ *
+ * 配色跟随全站主题（浅色/深色自动适配），不再使用碎片动画背景。
  */
 @Composable
 fun GithubLoginScreen(
@@ -76,30 +69,26 @@ fun GithubLoginScreen(
 ) {
     val repository = koinInject<GithubAccountRepository>()
     val scope = rememberCoroutineScope()
-    val scrollBehavior = MiuixScrollBehavior()
     var username by remember { mutableStateOf("") }
     var token by remember { mutableStateOf("") }
     var message by remember { mutableStateOf("") }
     var loading by remember { mutableStateOf(false) }
 
-    Scaffold(
-        topBar = {
-            SmallTopAppBar(
-                title = stringResource(Res.string.profile_github_title),
-                scrollBehavior = scrollBehavior,
-                navigationIcon = {
-                    CircleBackButton(onClick = onBack)
-                },
-            )
-        },
-    ) { innerPadding ->
+    EdgeFadeScaffold(
+        title = stringResource(Res.string.profile_github_title),
+        onBack = onBack,
+    ) { innerPadding, backdropModifier ->
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(innerPadding)
+                .then(backdropModifier)
                 .verticalScroll(rememberScrollState())
+                .padding(
+                    top = innerPadding.calculateTopPadding(),
+                    bottom = innerPadding.calculateBottomPadding(),
+                )
                 .padding(horizontal = 12.dp)
-                .padding(top = PageVerticalPadding, bottom = 32.dp),
+                .padding(top = 8.dp, bottom = 32.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             Card(
@@ -121,8 +110,12 @@ fun GithubLoginScreen(
                 }
             }
 
-            Card(modifier = Modifier.fillMaxWidth(), insideMargin = PaddingValues(16.dp), cornerRadius = AppRadius.card) {
-                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Card(
+                modifier = Modifier.fillMaxWidth(),
+                insideMargin = PaddingValues(16.dp),
+                cornerRadius = AppRadius.card,
+            ) {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     FieldLabel(stringResource(Res.string.profile_github_username))
                     InputField(
                         value = username,
@@ -208,12 +201,14 @@ private fun InputField(
     onValueChange: (String) -> Unit,
     placeholder: String,
 ) {
+    val shape = RoundedCornerShape(14.dp)
     Box(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(18.dp))
-            .background(MiuixTheme.colorScheme.onSurface.copy(alpha = 0.06f))
-            .padding(horizontal = 12.dp, vertical = 12.dp),
+            .clip(shape)
+            .background(MiuixTheme.colorScheme.surfaceContainer)
+            .border(1.dp, MiuixTheme.colorScheme.onSurface.copy(alpha = 0.08f), shape)
+            .padding(horizontal = 14.dp, vertical = 13.dp),
     ) {
         if (value.isEmpty()) {
             Text(
@@ -235,25 +230,20 @@ private fun InputField(
 
 @Composable
 private fun PrimaryAction(text: String, enabled: Boolean, onClick: () -> Unit) {
+    val primary = MiuixTheme.colorScheme.primary
     Box(
         modifier = Modifier
             .fillMaxWidth()
-            .height(46.dp)
-            .clip(RoundedCornerShape(20.dp))
-            .background(
-                if (enabled) {
-                    MiuixTheme.colorScheme.primary.copy(alpha = 0.16f)
-                } else {
-                    MiuixTheme.colorScheme.onSurface.copy(alpha = 0.06f)
-                }
-            )
+            .height(48.dp)
+            .clip(RoundedCornerShape(AppRadius.card))
+            .background(if (enabled) primary else primary.copy(alpha = 0.35f))
             .clickable(enabled = enabled, onClick = onClick),
         contentAlignment = Alignment.Center,
     ) {
         Text(
             text = text,
             color = if (enabled) {
-                MiuixTheme.colorScheme.primary
+                MiuixTheme.colorScheme.onPrimary
             } else {
                 MiuixTheme.colorScheme.onSurfaceVariantSummary
             },
@@ -267,14 +257,12 @@ private fun SecondaryAction(text: String, enabled: Boolean, onClick: () -> Unit)
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(vertical = 4.dp)
-            .clip(RoundedCornerShape(18.dp))
+            .clip(RoundedCornerShape(16.dp))
             .clickable(enabled = enabled, onClick = onClick)
             .padding(vertical = 12.dp),
         horizontalArrangement = Arrangement.Center,
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Spacer(Modifier.width(4.dp))
         Text(
             text = text,
             color = if (enabled) {

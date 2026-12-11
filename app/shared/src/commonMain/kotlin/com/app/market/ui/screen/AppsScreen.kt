@@ -22,30 +22,39 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.unit.toSize
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.app.market.domain.model.market.MarketAppInfo
 import com.app.market.domain.model.today.TodayArticle
 import com.app.market.domain.model.today.TodayFeaturedItem
+import com.app.market.ui.navigation.AppLaunchOrigin
 import com.app.market.resources.Res
 import com.app.market.resources.apps_categories
 import com.app.market.resources.apps_featured
 import com.app.market.resources.apps_popular
 import com.app.market.resources.category_finance
+import com.app.market.resources.wallpaper_title
 import com.app.market.resources.category_game
 import com.app.market.resources.category_life
 import com.app.market.resources.category_photo
@@ -55,12 +64,18 @@ import com.app.market.resources.category_study
 import com.app.market.resources.category_tools
 import com.app.market.resources.category_travel
 import com.app.market.resources.category_video
+import com.app.market.resources.feed_end_reached
 import com.app.market.resources.nav_apps
 import com.app.market.ui.component.AppIcon
 import com.app.market.ui.component.HidingMainTabScaffold
 import com.app.market.ui.component.PageVerticalPadding
+import com.app.market.ui.component.PullRefreshBox
+import com.app.market.ui.component.LinearSweepBar
+import com.app.market.ui.component.MarketListSkeleton
 import com.app.market.ui.util.formatCount
 import com.app.market.ui.util.formatSize
+import com.app.market.ui.util.rememberIsWideScreen
+import com.app.market.viewmodel.AppStreamViewModel
 import com.app.market.viewmodel.TodayViewModel
 import com.app.market.viewmodel.UpdatesViewModel
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -80,8 +95,8 @@ import top.yukonga.miuix.kmp.icon.extended.Play
 import top.yukonga.miuix.kmp.icon.extended.Store
 import top.yukonga.miuix.kmp.icon.extended.Tune
 import top.yukonga.miuix.kmp.icon.extended.Home
+import top.yukonga.miuix.kmp.icon.extended.GridView
 import top.yukonga.miuix.kmp.theme.MiuixTheme
-import com.app.market.ui.component.edgeFade
 import com.app.market.ui.theme.AppRadius
 
 /**
@@ -90,14 +105,17 @@ import com.app.market.ui.theme.AppRadius
  * 今日页原来的金米奖内容没有丢，被收进「编辑精选」横滑区，点进去依然是原来的文章页；
  * 顶部的待更新提示卡也照旧（它原来就挂在这一页）。
  */
-private data class CategorySpec(
+internal data class CategorySpec(
     val label: StringResource,
     val keyword: String,
     val icon: ImageVector,
     val tint: Color,
 )
 
-private val Categories = listOf(
+/** 这个分类不是搜索词，点了直接进壁纸墙。 */
+internal const val WALLPAPER_CATEGORY_KEY = "__wallpaper__"
+
+internal val HomeCategories = listOf(
     CategorySpec(Res.string.category_game, "游戏", MiuixIcons.Play, Color(0xFFF3E6FF)),
     CategorySpec(Res.string.category_social, "聊天", MiuixIcons.Messages, Color(0xFFE4F1FF)),
     CategorySpec(Res.string.category_video, "视频", MiuixIcons.Music, Color(0xFFFFE8EC)),
@@ -108,58 +126,63 @@ private val Categories = listOf(
     CategorySpec(Res.string.category_travel, "地图", MiuixIcons.Location, Color(0xFFE7F6F9)),
     CategorySpec(Res.string.category_life, "外卖", MiuixIcons.Home, Color(0xFFF6F0E4)),
     CategorySpec(Res.string.category_finance, "银行", MiuixIcons.BankCards, Color(0xFFEFF6E4)),
+    CategorySpec(Res.string.wallpaper_title, WALLPAPER_CATEGORY_KEY, MiuixIcons.GridView, Color(0xFFEAF4FF)),
 )
 
 @Composable
 fun AppsTab(
-    viewModel: TodayViewModel,
+    @Suppress("UNUSED_PARAMETER") viewModel: TodayViewModel,
+    streamViewModel: AppStreamViewModel,
     updatesViewModel: UpdatesViewModel? = null,
     bottomPadding: Dp,
     onClickArticle: (TodayArticle) -> Unit,
     onClickCategory: (title: String, keyword: String) -> Unit,
+    onClickWallpaper: () -> Unit = {},
     onClickApp: (MarketAppInfo) -> Unit,
     onClickViewUpdates: () -> Unit = {},
 ) {
-    val state by viewModel.uiState.collectAsStateWithLifecycle()
+    val stream by streamViewModel.uiState.collectAsStateWithLifecycle()
     val updateState = updatesViewModel?.uiState?.collectAsStateWithLifecycle()?.value
     val listState = rememberLazyListState()
-    val currentState by rememberUpdatedState(state)
     val pendingUpdates = if (updateState != null && !updateState.loading) updateState.updates else emptyList()
     val showUpdatesCard = pendingUpdates.isNotEmpty()
 
-    // 精选区与热门区都来自同一份金米奖 feed，滚到底部继续翻页的逻辑与原来一致。
-    LaunchedEffect(listState, viewModel) {
+    // 滚到底自动续一批：词池没走完就一直有，正常手感滑不到底。
+    LaunchedEffect(listState, streamViewModel) {
         snapshotFlow {
             val info = listState.layoutInfo
             val lastVisible = info.visibleItemsInfo.lastOrNull()?.index ?: -1
-            val nearEnd = lastVisible >= 0 &&
-                    info.totalItemsCount > 0 &&
-                    lastVisible >= info.totalItemsCount - 3
-            nearEnd &&
-                    !currentState.feedLoading &&
-                    !currentState.feedLoadingMore &&
-                    currentState.feed.hasMore &&
-                    currentState.feedError.isBlank()
+            lastVisible >= 0 && info.totalItemsCount > 0 && lastVisible >= info.totalItemsCount - 4
         }
             .distinctUntilChanged()
-            .collect { shouldLoadMore -> if (shouldLoadMore) viewModel.loadMore() }
+            .collect { nearEnd -> if (nearEnd) streamViewModel.loadMore() }
     }
 
     HidingMainTabScaffold(
         title = stringResource(Res.string.nav_apps),
         bottomTransitionHeight = bottomPadding + PageVerticalPadding,
     ) { topPadding, backdropModifier, scrollBehavior ->
-        val initialLoading = state.feedLoading && state.feed.items.isEmpty()
+        val initialLoading = stream.loading && stream.apps.isEmpty()
         if (initialLoading) {
+            // 先出轮廓，再慢慢填内容：不再是一块空白等转圈
             Box(
                 modifier = Modifier
                     .fillMaxSize()
                     .background(MiuixTheme.colorScheme.surface)
                     .then(backdropModifier),
-            )
+            ) {
+                MarketListSkeleton(topPadding = topPadding + PageVerticalPadding)
+            }
             return@HidingMainTabScaffold
         }
-        val popular = remember(state.feed.items) { popularApps(state.feed.items) }
+        PullRefreshBox(
+            refreshing = stream.loading && stream.apps.isNotEmpty(),
+            onRefresh = streamViewModel::refresh,
+            modifier = Modifier.fillMaxSize(),
+            topInset = topPadding,
+        ) {
+        // 桌面宽屏下分类已经在左侧栏里，内容区不再重复画一遍，直接进热门应用
+        val isWideScreen = rememberIsWideScreen()
         LazyColumn(
             state = listState,
             // 把滚动交给顶栏，大标题才会跟着收起；不接的话标题一直停在展开态，
@@ -168,8 +191,7 @@ fun AppsTab(
                 .fillMaxSize()
                 .background(MiuixTheme.colorScheme.surface)
                 .then(backdropModifier)
-                .nestedScroll(scrollBehavior.nestedScrollConnection)
-                .edgeFade(MiuixTheme.colorScheme.surface, top = 6.dp, bottom = 26.dp),
+                .nestedScroll(scrollBehavior.nestedScrollConnection),
             contentPadding = PaddingValues(
                 top = topPadding + PageVerticalPadding,
                 bottom = bottomPadding + PageVerticalPadding,
@@ -186,61 +208,87 @@ fun AppsTab(
                 }
             }
 
-            item(key = "categories") {
-                SectionTitle(stringResource(Res.string.apps_categories))
-                CategoryGrid(
-                    onSelect = { title, keyword -> onClickCategory(title, keyword) },
-                )
-            }
-
-            if (state.feed.items.isNotEmpty()) {
-                item(key = "featured") {
-                    Spacer(Modifier.height(20.dp))
-                    SectionTitle(stringResource(Res.string.apps_featured))
-                    LazyRow(
-                        contentPadding = PaddingValues(horizontal = 12.dp),
-                        horizontalArrangement = Arrangement.spacedBy(10.dp),
-                    ) {
-                        items(
-                            items = state.feed.items,
-                            key = { "award-${it.rId.ifBlank { it.articleLink }}" },
-                        ) { item ->
-                            FeaturedAwardCard(item = item) { openAwardArticle(item, onClickArticle) }
-                        }
-                    }
-                }
-            }
-
-            if (popular.isNotEmpty()) {
-                item(key = "popular") {
-                    Spacer(Modifier.height(20.dp))
-                    SectionTitle(stringResource(Res.string.apps_popular))
-                }
-                items(items = popular, key = { "popular-${it.packageName}" }) { app ->
-                    PopularAppRow(
-                        app = app,
-                        onClick = { onClickApp(app) },
+            if (!isWideScreen) {
+                item(key = "categories") {
+                    SectionTitle(stringResource(Res.string.apps_categories))
+                    CategoryGrid(
+                        onSelect = { title, keyword -> onClickCategory(title, keyword) },
+                        onClickWallpaper = onClickWallpaper,
                     )
                 }
             }
 
-            if (state.feedLoadingMore) {
-                item(key = "loading-more") {
-                    Box(
-                        modifier = Modifier.fillMaxWidth().padding(vertical = 16.dp),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        top.yukonga.miuix.kmp.basic.InfiniteProgressIndicator(size = 24.dp)
+            if (stream.apps.isNotEmpty()) {
+                item(key = "popular") {
+                    Spacer(Modifier.height(20.dp))
+                    SectionTitle(stringResource(Res.string.apps_popular))
+                }
+                if (isWideScreen) {
+                    // 桌面宽屏：手机那种一行一列的列表在 1240px 上会拉出一条长得离谱的行，
+                    // 改成三列卡片网格，用足横向空间。
+                    items(items = stream.apps.chunked(3), key = { "wide-${it.first().packageName}" }) { row ->
+                        Row(
+                            modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp),
+                            horizontalArrangement = Arrangement.spacedBy(12.dp),
+                        ) {
+                            row.forEach { app ->
+                                WideAppCard(
+                                    app = app,
+                                    modifier = Modifier.weight(1f),
+                                    onClick = { onClickApp(app) },
+                                )
+                            }
+                            // 最后一行不满三列时用空位撑住，卡片宽度才不会跳
+                            repeat(3 - row.size) { Spacer(Modifier.weight(1f)) }
+                        }
+                    }
+                } else {
+                    items(items = stream.apps, key = { "popular-${it.packageName}" }) { app ->
+                        PopularAppRow(
+                            app = app,
+                            onClick = { onClickApp(app) },
+                        )
                     }
                 }
             }
-            if (state.feedError.isNotBlank()) {
-                item(key = "feed-error") {
+
+            if (stream.appending) {
+                item(key = "loading-more") {
+                    Box(
+                        modifier = Modifier.fillMaxWidth().padding(vertical = 18.dp),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        // 分页加载也用同一根线，不再出现第二个转圈
+                        LinearSweepBar(
+                            progress = 1f,
+                            active = true,
+                            color = MiuixTheme.colorScheme.primary,
+                            trackColor = MiuixTheme.colorScheme.onSurface.copy(alpha = 0.08f),
+                            width = 96.dp,
+                        )
+                    }
+                }
+            }
+            if (stream.ended && stream.apps.isNotEmpty() && !stream.appending) {
+                item(key = "feed-end") {
                     Text(
-                        text = state.feedError,
+                        text = stringResource(Res.string.feed_end_reached, stream.apps.size),
                         modifier = Modifier
                             .fillMaxWidth()
-                            .clickable(onClick = viewModel::retryFeed)
+                            .padding(top = 22.dp, bottom = 6.dp),
+                        color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                        fontSize = 12.sp,
+                        textAlign = TextAlign.Center,
+                    )
+                }
+            }
+            if (stream.error.isNotBlank() && stream.apps.isEmpty()) {
+                item(key = "feed-error") {
+                    Text(
+                        text = stream.error,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable(onClick = streamViewModel::refresh)
                             .padding(16.dp),
                         color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
                         style = MiuixTheme.textStyles.body2.copy(lineHeight = 18.sp),
@@ -249,7 +297,14 @@ fun AppsTab(
                 }
             }
         }
+        }
     }
+}
+
+/** 10 分制的商店折算到 5 分制，避免列表里出现「★ 6.3」这种越界分。 */
+private fun formatRatingScore(rawScore: Double): Double {
+    val score = if (rawScore > 5.0) rawScore / 2.0 else rawScore
+    return kotlin.math.round(score * 10.0) / 10.0
 }
 
 @Composable
@@ -264,18 +319,27 @@ private fun SectionTitle(text: String) {
 }
 
 @Composable
-private fun CategoryGrid(onSelect: (title: String, keyword: String) -> Unit) {
+private fun CategoryGrid(
+    onSelect: (title: String, keyword: String) -> Unit,
+    onClickWallpaper: () -> Unit,
+) {
     Column(
         modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp),
     ) {
-        Categories.chunked(5).forEach { row ->
+        HomeCategories.chunked(5).forEach { row ->
             Row(Modifier.fillMaxWidth()) {
                 row.forEach { spec ->
                     CategoryCell(
                         spec = spec,
                         modifier = Modifier.weight(1f),
-                        onClick = { label -> onSelect(label, spec.keyword) },
+                        onClick = { label ->
+                            if (spec.keyword == WALLPAPER_CATEGORY_KEY) {
+                                onClickWallpaper()
+                            } else {
+                                onSelect(label, spec.keyword)
+                            }
+                        },
                     )
                 }
                 repeat(5 - row.size) { Spacer(Modifier.weight(1f)) }
@@ -367,16 +431,72 @@ private fun FeaturedAwardCard(item: TodayFeaturedItem, onClick: () -> Unit) {
     }
 }
 
+/**
+ * 桌面宽屏用的方块卡片。手机那条 [PopularAppRow] 是「图标 + 两行文字」的横条，
+ * 放到 1240px 窗口里每行要横跨近 800px，右边一大片空白；这里换成竖排卡片，三列铺开。
+ */
 @Composable
-private fun PopularAppRow(
+private fun WideAppCard(
     app: MarketAppInfo,
     modifier: Modifier = Modifier,
     onClick: () -> Unit,
 ) {
     Row(
         modifier = modifier
-            .fillMaxWidth()
+            .clip(RoundedCornerShape(16.dp))
+            .background(MiuixTheme.colorScheme.onSurface.copy(alpha = 0.05f))
             .clickable(onClick = onClick)
+            .padding(horizontal = 14.dp, vertical = 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        // 外层再套一层固定尺寸：个别图标加载失败时 AppAsyncImage 会按原始尺寸撑开，
+        // 单张卡片突然比其他高一截（真跑时在第 2 行遇到过），这里兜住。
+        Box(
+            modifier = Modifier.size(44.dp).clip(RoundedCornerShape(12.dp)),
+            contentAlignment = Alignment.Center,
+        ) {
+            AppIcon(
+                url = app.icon,
+                contentDescription = app.displayName,
+                size = 44.dp,
+            )
+        }
+        Spacer(Modifier.width(12.dp))
+        Column(Modifier.weight(1f)) {
+            Text(
+                text = app.displayName,
+                color = MiuixTheme.colorScheme.onSurface,
+                fontSize = 13.sp,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            Spacer(Modifier.height(3.dp))
+            Text(
+                text = if (app.ratingScore > 0) "★ ${formatRatingScore(app.ratingScore)}" else "",
+                color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                fontSize = 11.sp,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+    }
+}
+
+@Composable
+private fun PopularAppRow(
+    app: MarketAppInfo,
+    modifier: Modifier = Modifier,
+    onClick: () -> Unit,
+) {
+    val windowInfo = LocalWindowInfo.current
+    var iconRect by remember(app.packageName) { mutableStateOf(Rect.Zero) }
+    Row(
+        modifier = modifier
+            .fillMaxWidth()
+            .clickable {
+                AppLaunchOrigin.prepare(iconRect, windowInfo.containerSize)
+                onClick()
+            }
             .padding(horizontal = 16.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -385,6 +505,9 @@ private fun PopularAppRow(
                 url = app.icon,
                 contentDescription = app.displayName,
                 size = 48.dp,
+                modifier = Modifier.onGloballyPositioned {
+                    iconRect = Rect(it.localToRoot(Offset.Zero), it.size.toSize())
+                },
             )
             Spacer(Modifier.width(12.dp))
             Column(Modifier.weight(1f)) {
@@ -400,7 +523,7 @@ private fun PopularAppRow(
                     text = buildString {
                         if (app.ratingScore > 0) {
                             append("★ ")
-                            append((app.ratingScore * 10).toInt() / 10.0)
+                            append(formatRatingScore(app.ratingScore))
                             append("  ")
                         }
                         if (app.category.isNotBlank()) {
@@ -423,13 +546,6 @@ private fun PopularAppRow(
         }
     }
 }
-
-private fun popularApps(items: List<TodayFeaturedItem>): List<MarketAppInfo> =
-    items
-        .flatMap { it.apps }
-        .filter { it.packageName.isNotBlank() }
-        .distinctBy { it.packageName }
-        .take(12)
 
 /** 与今日页一致：把 feed 条目包装成文章对象再跳文章页，保持原入口行为不变。 */
 private fun openAwardArticle(item: TodayFeaturedItem, onClickArticle: (TodayArticle) -> Unit) {

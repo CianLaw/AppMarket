@@ -41,6 +41,7 @@ import com.app.market.resources.retry
 import com.app.market.resources.system_app_tag
 import com.app.market.ui.component.AppTextButton
 import com.app.market.ui.component.CircleBackButton
+import com.app.market.ui.component.EdgeFadeScaffold
 import com.app.market.ui.component.PageVerticalPadding
 import com.app.market.viewmodel.InstalledAppRow
 import com.app.market.viewmodel.InstalledAppsUiState
@@ -52,9 +53,10 @@ import top.yukonga.miuix.kmp.basic.MiuixScrollBehavior
 import top.yukonga.miuix.kmp.basic.Scaffold
 import top.yukonga.miuix.kmp.basic.SmallTopAppBar
 import top.yukonga.miuix.kmp.basic.Text
-import top.yukonga.miuix.kmp.preference.SwitchPreference
+import com.app.market.ui.component.UiverseSwitchPreference
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import com.app.market.ui.theme.AppRadius
+import com.app.market.resources.installed_apps_show_system_summary
 
 /**
  * 「已装应用」：本机应用的清单，可打开、跳到商店详情、调起卸载。
@@ -94,17 +96,12 @@ private fun InstalledAppsContent(
     onUninstall: (String) -> Unit,
 ) {
     val scrollBehavior = MiuixScrollBehavior()
-    Scaffold(
-        topBar = {
-            SmallTopAppBar(
-                title = stringResource(Res.string.installed_apps),
-                scrollBehavior = scrollBehavior,
-                navigationIcon = { CircleBackButton(onClick = onBack) },
-            )
-        },
-    ) { innerPadding ->
+    EdgeFadeScaffold(
+        title = stringResource(Res.string.installed_apps),
+        onBack = onBack,
+    ) { innerPadding, backdropModifier ->
         LazyColumn(
-            modifier = Modifier.fillMaxSize(),
+            modifier = Modifier.fillMaxSize().then(backdropModifier),
             contentPadding = PaddingValues(
                 top = innerPadding.calculateTopPadding(),
                 bottom = innerPadding.calculateBottomPadding() + PageVerticalPadding,
@@ -148,9 +145,9 @@ private fun InstalledAppsContent(
             }
             item(key = "system") {
                 Card(modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp), cornerRadius = AppRadius.card) {
-                    SwitchPreference(
+                    UiverseSwitchPreference(
                         title = stringResource(Res.string.installed_apps_show_system),
-                        summary = stringResource(Res.string.installed_apps),
+                        summary = stringResource(Res.string.installed_apps_show_system_summary),
                         checked = state.showSystem,
                         onCheckedChange = onShowSystemChange,
                     )

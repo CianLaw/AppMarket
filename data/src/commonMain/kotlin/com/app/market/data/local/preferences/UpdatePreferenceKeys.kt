@@ -23,4 +23,7 @@ object UpdatePreferenceKeys {
 
     /** 应用自更新的仓库（owner/name），与「更新页的来源筛选」无关。 */
     val SelfUpdateRepo = StringPreferenceKey(NS, "self_update_repo")
+
+    /** 用户点过「以后再说」的那个版本号：同一个版本不再自动弹窗。 */
+    val SelfUpdateIgnoredVersion = StringPreferenceKey(NS, "self_update_ignored_version")
 }

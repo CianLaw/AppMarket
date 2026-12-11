@@ -74,7 +74,10 @@ internal class AndroidInstallRepositoryImpl(
             }
             send(InstallEvent.Preparing)
             // 第一阶段：远端 artifact 断点续传暂存；取消保留数据，恢复后继续传
-            val staged = stagingDownloader.stage(request) { completed, total ->
+            val staged = stagingDownloader.stage(
+                request,
+                onResolved = { resolved -> send(InstallEvent.Resolved(resolved)) },
+            ) { completed, total ->
                 send(InstallEvent.Progress(completed, total))
             }
             // 第二阶段：本地数据写入安装会话；仅本地源（保存的安装包）在此阶段报进度
@@ -183,7 +186,11 @@ internal class AndroidInstallRepositoryImpl(
         installerPackageName: String,
     ): PackageInstaller.SessionParams =
         PackageInstaller.SessionParams(PackageInstaller.SessionParams.MODE_FULL_INSTALL).apply {
-            setAppPackageName(request.packageName)
+            // 开源专区的占位键不是真实包名，交给系统反而会让会话看起来"包名不符"，
+            // 干脆不设，安装时以 APK 自身的 manifest 为准
+            if (!request.packageName.startsWith("github.")) {
+                setAppPackageName(request.packageName)
+            }
             request.artifacts.map { it.size }
                 .takeIf { sizes -> sizes.isNotEmpty() && sizes.all { it > 0L } }
                 ?.sum()

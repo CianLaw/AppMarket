@@ -70,6 +70,8 @@ fun App(
     onExternalSearchConsumed: (String) -> Unit = {},
     externalOpenDownloads: Boolean = false,
     onExternalDownloadsConsumed: () -> Unit = {},
+    /** 桌面端用：本机没主动选过主题时默认落深色，手机那套深色界面搬过来才不割裂。 */
+    fallbackColorMode: String? = null,
 ) {
     val profileStore = koinInject<ProfileRepository>()
     val downloads = koinInject<DownloadRepository>()
@@ -103,7 +105,10 @@ fun App(
         }
     }
     LaunchedEffect(Unit) { runCatching { profileStore.syncFromServerIfDue() } }
-    val schemeMode = when (colorMode) {
+    // 桌面端直接定死深色：这套界面本来就是照手机深色版调出来的，
+    // 浅色下玻璃和渐变全部失真，不如不给这个选项。
+    val resolvedColorMode = fallbackColorMode ?: colorMode
+    val schemeMode = when (resolvedColorMode) {
         "light" -> ColorSchemeMode.Light
         "dark" -> ColorSchemeMode.Dark
         else -> ColorSchemeMode.System

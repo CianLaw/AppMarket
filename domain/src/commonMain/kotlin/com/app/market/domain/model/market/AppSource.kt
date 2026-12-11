@@ -110,10 +110,17 @@ enum class AppSource(val token: String, val capabilities: SourceCapabilities) {
     );
 
     companion object {
-        val Default: Set<AppSource> = setOf(WANDOUJIA)
-
         /** 「全部来源」：搜索时同时问所有商店，结果按包名合并去重（同包名留高版本）。 */
         val All: Set<AppSource> = entries.toSet()
+
+        /**
+         * 默认同时问所有商店。
+         *
+         * 原来只给豌豆荚一家（`setOf(WANDOUJIA)`），而豌豆荚自身收录已经很旧，
+         * 于是整个搜索和分类页都被一家的库存卡住，搜什么都是寥寥几条。
+         * 全源并发查询有超时兜底（每个源 8 秒），失败的源只是少一部分结果，不会拖垮整页。
+         */
+        val Default: Set<AppSource> = All
 
         /** 能提供今日内容的源。 */
         val TodayFeedSources: List<AppSource> = entries.filter { it.capabilities.supportsTodayFeed }

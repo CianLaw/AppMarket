@@ -84,8 +84,14 @@ internal class OpenSourceRepositoryImpl(
 
     override suspend fun browse(category: String, page: Int): Result<OpenSourceBrowsePage> =
         withContext(Dispatchers.Default) {
-            val topic = BROWSE_CATEGORIES[category]
-                ?: return@withContext Result.failure(AppFailure(AppFailureCode.UNKNOWN))
+            // 「全部」不再只铺几十条内置精选，直接走最宽的一条 topic 检索，
+            // 这样默认页也能一直往下翻（GitHub 搜索最多 1000 条）。
+            val topic = if (category == ALL_BROWSE_KEY) {
+                "topic:android"
+            } else {
+                BROWSE_CATEGORIES[category]
+                    ?: return@withContext Result.failure(AppFailure(AppFailureCode.UNKNOWN))
+            }
             runCatching {
                 val safePage = page.coerceIn(1, MAX_PAGE)
                 val response = http.get(
@@ -283,7 +289,8 @@ internal class OpenSourceRepositoryImpl(
 
     private fun ownerAvatar(repo: String): String {
         val owner = repo.substringBefore('/')
-        return "https://github.com/$owner.png?size=200"
+        // 直连头像域名，少一次 github.com 的 302（国内这一步经常卡住）
+        return "https://avatars.githubusercontent.com/$owner?s=200"
     }
 
     /**
@@ -325,17 +332,32 @@ internal class OpenSourceRepositoryImpl(
             "apps" to "topic:android-app",
             "game" to "topic:android-game",
             "media" to "topic:music-player",
+            "video" to "topic:video-player",
             "reading" to "topic:ebook",
+            "rss" to "topic:rss",
+            "notes" to "topic:note-taking",
             "tools" to "topic:android-tools",
+            "filemanager" to "topic:file-manager",
+            "terminal" to "topic:terminal",
+            "keyboard" to "topic:keyboard",
+            "gallery" to "topic:image-gallery",
+            "podcast" to "topic:podcast",
+            "widget" to "topic:android-widget",
+            "browser" to "topic:browser",
             "dev" to "topic:android-library",
             "system" to "topic:android-customization",
-            "security" to "topic:android-security",
-            "ai" to "topic:llm",
             "desktop" to "topic:android-launcher",
+            "security" to "topic:android-security",
+            "social" to "topic:chat",
+            "maps" to "topic:maps",
+            "ai" to "topic:llm",
         )
 
-        const val PER_PAGE = 30
-        const val MAX_PAGE = 33
+        /** 与界面里的 ALL_CATEGORY 取值一致。 */
+        const val ALL_BROWSE_KEY = "all"
+
+        const val PER_PAGE = 100
+        const val MAX_PAGE = 10
 
         val SEEDS = listOf(
             OpenSourceSeed(

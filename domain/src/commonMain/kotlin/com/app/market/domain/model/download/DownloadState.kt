@@ -14,6 +14,8 @@ data class DownloadState(
     val versionName: String = "",
     val versionCode: Long = 0L,
     val source: AppSource? = null,
+    /** 下载后从 APK 里解析出的真实包名；开源仓库任务一开始只有占位键，靠它判断是否已安装。 */
+    val resolvedPackageName: String? = null,
 ) {
     val isComplete: Boolean get() = phase == DownloadPhase.DOWNLOADED && savedPackageId != null
     val isPaused: Boolean get() = phase == DownloadPhase.PAUSED

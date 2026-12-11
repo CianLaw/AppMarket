@@ -1,5 +1,6 @@
 package com.app.market.ui.navigation
 
+import androidx.compose.ui.graphics.Color
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
@@ -22,6 +23,7 @@ import com.app.market.ui.screen.BrowsingHistoryScreen
 import com.app.market.ui.screen.FavoritesScreen
 import com.app.market.ui.screen.OpenSourceDetailScreen
 import com.app.market.ui.screen.OpenSourceScreen
+import com.app.market.ui.screen.WallpaperScreen
 import com.app.market.ui.screen.GithubLoginScreen
 import com.app.market.ui.screen.SettingsTab
 import com.app.market.ui.screen.toDetailRoute
@@ -62,6 +64,9 @@ import top.yukonga.miuix.kmp.nav.core.rememberNavBackStack
 import top.yukonga.miuix.kmp.nav.core.rememberNavSystemCornerRadius
 import top.yukonga.miuix.kmp.nav.transition.NavSwipeDirection
 
+/** 应用自身包名：自更新任务用它区分，避免把占位 appId 拿去查商店详情。 */
+private const val SELF_PACKAGE = "com.app.market"
+
 @Composable
 fun AppNavigation(
     externalDetailPackageName: String? = null,
@@ -80,6 +85,7 @@ fun AppNavigation(
     val searchViewModel = koinViewModel<SearchViewModel>()
     val installerSettingsViewModel = koinViewModel<InstallerSettingsViewModel>()
     val todayViewModel = koinViewModel<TodayViewModel>()
+    val appStreamViewModel = koinViewModel<com.app.market.viewmodel.AppStreamViewModel>()
     val swipeBackDirection = if (LocalLayoutDirection.current == LayoutDirection.Rtl) {
         NavSwipeDirection.RightToLeft
     } else {
@@ -135,11 +141,15 @@ fun AppNavigation(
                     searchViewModel = searchViewModel,
                     installerSettingsViewModel = installerSettingsViewModel,
                     todayViewModel = todayViewModel,
+                    appStreamViewModel = appStreamViewModel,
                     pendingSearchKeyword = pendingSearchKeyword,
                     onPendingSearchConsumed = { pendingSearchKeyword = null },
                 )
             }
-            entry<Route.AppDetail>(swipeDismiss = swipeBackDirection) { route ->
+            entry<Route.AppDetail>(
+                transition = DetailZoomTransition,
+                swipeDismiss = swipeBackDirection,
+            ) { route ->
                 val vm = koinViewModel<AppDetailViewModel>()
                 AppDetailScreen(
                     viewModel = vm,
@@ -278,18 +288,24 @@ fun AppNavigation(
                 val vm = koinViewModel<DownloadingAppsViewModel>()
                 DownloadingAppsScreen(
                     viewModel = vm,
-                    onOpenDetail = {
-                        val source = it.source
-                            ?: updatesViewModel.searchSources.value.firstOrNull()
-                            ?: AppSource.Default.first()
-                        navigator.push(
-                            Route.AppDetail(
-                                it.appId,
-                                it.packageName,
-                                it.displayName,
-                                source = source,
+                    onOpenDetail = { state ->
+                        // 自更新任务的 appId 是占位值（0），拿它去查商店详情会命中别家应用，
+                        // 之前点「万象集」跳进航班管家就是这么来的。自更新不进详情页。
+                        if (state.packageName.isBlank() || state.packageName == SELF_PACKAGE) {
+                            navigator.pop()
+                        } else {
+                            val source = state.source
+                                ?: updatesViewModel.searchSources.value.firstOrNull()
+                                ?: AppSource.Default.first()
+                            navigator.push(
+                                Route.AppDetail(
+                                    state.appId,
+                                    state.packageName,
+                                    state.displayName,
+                                    source = source,
+                                )
                             )
-                        )
+                        }
                     },
                     onBack = { navigator.pop() },
                 )
@@ -369,6 +385,9 @@ fun AppNavigation(
                         )
                     },
                 )
+            }
+            entry<Route.Wallpapers>(swipeDismiss = swipeBackDirection) {
+                WallpaperScreen(onBack = { navigator.pop() })
             }
             entry<Route.OpenSource>(swipeDismiss = swipeBackDirection) {
                 OpenSourceScreen(

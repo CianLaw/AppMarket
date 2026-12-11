@@ -149,24 +149,36 @@ private fun resolveProfile(detail: AppDetail): CategoryProfile {
     } ?: fallbackProfile
 }
 
-private fun ratingPhraseZh(score: Double, commentCount: Long): String = when {
-    score <= 0.0 -> "目前暂无用户评分"
-    score >= 4.5 -> "评分 ${formatRatingValue(score)}，口碑很好"
-    score >= 4.0 -> "评分 ${formatRatingValue(score)}，评价不错"
-    score >= 3.0 -> "评分 ${formatRatingValue(score)}，评价一般"
-    else -> "评分仅 ${formatRatingValue(score)}，口碑偏低"
-}.let { phrase ->
-    if (commentCount > 0) "$phrase（${formatCount(commentCount)} 条评价）" else phrase
+/**
+ * 各商店评分口径不一致：小米/OPPO 这类给 10 分制，豌豆荚给 5 分制。
+ * 不归一化就会出现「6.3 分 → 口碑很好」这种自相矛盾的摘要。
+ */
+private fun normalizeRating(score: Double): Double = if (score > 5.0) score / 2.0 else score
+
+private fun ratingPhraseZh(rawScore: Double, commentCount: Long): String {
+    val score = normalizeRating(rawScore)
+    return when {
+        score <= 0.0 -> "目前暂无用户评分"
+        score >= 4.5 -> "评分 ${formatRatingValue(score)}，口碑很好"
+        score >= 4.0 -> "评分 ${formatRatingValue(score)}，评价不错"
+        score >= 3.0 -> "评分 ${formatRatingValue(score)}，评价一般"
+        else -> "评分仅 ${formatRatingValue(score)}，口碑偏低"
+    }.let { phrase ->
+        if (commentCount > 0) "$phrase（${formatCount(commentCount)} 条评价）" else phrase
+    }
 }
 
-private fun ratingPhraseEn(score: Double, commentCount: Long): String = when {
-    score <= 0.0 -> "no user rating yet"
-    score >= 4.5 -> "rated ${formatRatingValue(score)}, well received"
-    score >= 4.0 -> "rated ${formatRatingValue(score)}, decent reviews"
-    score >= 3.0 -> "rated ${formatRatingValue(score)}, average reviews"
-    else -> "rated only ${formatRatingValue(score)}, weak reviews"
-}.let { phrase ->
-    if (commentCount > 0) "$phrase (${formatCount(commentCount)} reviews)" else phrase
+private fun ratingPhraseEn(rawScore: Double, commentCount: Long): String {
+    val score = normalizeRating(rawScore)
+    return when {
+        score <= 0.0 -> "no user rating yet"
+        score >= 4.5 -> "rated ${formatRatingValue(score)}, well received"
+        score >= 4.0 -> "rated ${formatRatingValue(score)}, decent reviews"
+        score >= 3.0 -> "rated ${formatRatingValue(score)}, average reviews"
+        else -> "rated only ${formatRatingValue(score)}, weak reviews"
+    }.let { phrase ->
+        if (commentCount > 0) "$phrase (${formatCount(commentCount)} reviews)" else phrase
+    }
 }
 
 private fun formatRatingValue(score: Double): String {
@@ -207,7 +219,7 @@ fun buildSmartBrief(
             append("\"")
             append(name)
             append("\" is a ")
-            append(profile.enLabel)
+            append(detail.category.ifBlank { profile.enLabel })
             append(" app")
             if (publisher.isNotBlank()) {
                 append(" from ")
@@ -231,13 +243,14 @@ fun buildSmartBrief(
             .takeIf { it.isNotBlank() && it != "3+" && it != "3＋" && it != "0+" }
             ?.let { ", rated $it" }
             .orEmpty()
-        val audience = "Made for " + profile.enAudience + downloadsText + ageText + "."
+        val audience = "Made for people who need " + detail.category.ifBlank { profile.enLabel } +
+            " apps" + downloadsText + ageText + "."
 
         val cautions = buildList {
             if (app.isDownloadBlocked()) add("not downloadable right now: ${app.downloadBlockReason}")
             if (app.isReservation()) add("still a reservation, not publicly released")
             if (app.apkSize >= 150L * 1024 * 1024) add("large download, use Wi-Fi to install")
-            if (app.ratingScore in 0.0..2.9) add("low rating — read the latest reviews first")
+            if (normalizeRating(app.ratingScore) in 0.0..2.9) add("low rating — read the latest reviews first")
             if (detail.updateTime > 0L && isStale(detail.updateTime)) add("no update for over a year, may be unmaintained")
             if (app.versionCode <= 0L) add("no installable version available")
             if (app.isSystemApp) add("a system app — overwriting it carries risk")
@@ -253,8 +266,8 @@ fun buildSmartBrief(
             append("「")
             append(name)
             append("」是一款")
-            append(profile.zhLabel)
-            append("类应用")
+            append(detail.category.ifBlank { profile.zhLabel })
+            append("应用")
             if (publisher.isNotBlank()) {
                 append("，由 ")
                 append(publisher)
@@ -276,13 +289,13 @@ fun buildSmartBrief(
             .takeIf { it.isNotBlank() && it != "3+" && it != "3＋" && it != "0+" }
             ?.let { "，适龄提示 $it" }
             .orEmpty()
-        val audience = "适合" + profile.zhAudience + downloadsText + ageText + "。"
+        val audience = "适合需要" + detail.category.ifBlank { profile.zhLabel } + "的人" + downloadsText + ageText + "。"
 
         val cautions = buildList {
             if (app.isDownloadBlocked()) add("当前不可下载：${app.downloadBlockReason}")
             if (app.isReservation()) add("仍是预约状态，尚未正式上线")
             if (app.apkSize >= 150L * 1024 * 1024) add("体积较大，建议在 Wi-Fi 下安装")
-            if (app.ratingScore in 0.0..2.9) add("评分偏低，装前先看最新评论")
+            if (normalizeRating(app.ratingScore) in 0.0..2.9) add("评分偏低，装前先看最新评论")
             if (detail.updateTime > 0L && isStale(detail.updateTime)) add("距上次更新已超过一年，可能缺少维护")
             if (app.versionCode <= 0L) add("暂无可用版本信息")
             if (app.isSystemApp) add("属于系统应用，覆盖安装有风险")

@@ -20,12 +20,16 @@ import com.app.market.ui.model.SearchResultItem
 import com.app.market.ui.model.resolveActionKind
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.supervisorScope
+import kotlinx.coroutines.sync.Semaphore
+import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.withTimeoutOrNull
 
 /** 每个来源独立翻页，各自的结尾位置可能不同。 */
@@ -48,6 +52,11 @@ data class SearchUiState(
     /** Bumps on every completed search; used to invalidate an in-flight page load and reset scroll. */
     val searchEpoch: Int = 0,
     val sources: Set<AppSource> = AppSource.Default,
+    /**
+     * 分类浏览模式：关键词来自分类名（「游戏」「视频」），不是用户手打的搜索词。
+     * 这时不能按「名字里有没有这个词」丢弃结果，否则一家商店的整个分类会被清空。
+     */
+    val relaxed: Boolean = false,
 ) {
     val hasMore: Boolean get() = paging.values.any { it.hasMore }
 }
@@ -56,7 +65,47 @@ data class SearchUiState(
 private const val MAX_PAGES_PER_LOAD = 5
 
 /** 单源搜索超时：一家商店卡住时直接放弃它，其余源照常出结果。 */
-private const val SEARCH_SOURCE_TIMEOUT_MILLIS = 15_000L
+private const val SEARCH_SOURCE_TIMEOUT_MILLIS = 8_000L
+
+/** 分类页整批上限：超时就用已回来的源先渲染，不让用户对着骨架干等。 */
+private const val CATEGORY_BATCH_TIMEOUT_MILLIS = 10_000L
+
+/** 分类页里单个商店的并发上限：词表长的时候要限流。 */
+private const val CATEGORY_PER_SOURCE_CONCURRENCY = 6
+
+/** 相关性最后一档：名字/包名/发布者都没命中，只在分类浏览时保留。 */
+private const val LAST_TIER = 5
+
+/**
+ * 分类页的关键词扩展。
+ *
+ * 只搜「游戏」两个字，八家商店返回的全是「游戏中心」「游戏助手」；
+ * 加上具体品类和几个头部应用名，才够铺满一屏真应用。
+ * 没列到的词按原样搜。
+ */
+private val CategoryExpansion: Map<String, List<String>> = mapOf(
+    // 每类控制在 5 个词：8 家商店 × 5 个词已经够铺满好几屏，
+    // 再多只会让首屏从 8 秒变成 20 秒。
+    "游戏" to listOf("游戏", "手游", "角色扮演", "腾讯游戏", "网易游戏"),
+    "聊天" to listOf("聊天", "社交", "微信", "微博", "交友"),
+    "视频" to listOf("视频", "音乐", "播放器", "影视", "直播"),
+    "相机" to listOf("相机", "拍照", "美颜", "修图", "相册"),
+    "清理" to listOf("清理", "文件管理", "压缩", "输入法", "扫描"),
+    "购物" to listOf("购物", "电商", "淘宝", "京东", "拼多多"),
+    "英语" to listOf("英语", "背单词", "翻译", "词典", "题库"),
+    "地图" to listOf("地图", "导航", "打车", "公交", "出行"),
+    "外卖" to listOf("外卖", "天气", "租房", "快递", "美食"),
+    "银行" to listOf("银行", "理财", "支付", "保险", "股票"),
+)
+
+/** 分类词 → 实际要搜的关键词组。 */
+private fun expandCategory(keyword: String): List<String> {
+    // 二级分类直接把自己的词表用 "|" 串过来（例如「Steam 移植」那 24 个游戏名），
+    // 就不必在 CategoryExpansion 里再登记一份。
+    val custom = keyword.split('|').map { it.trim() }.filter { it.isNotEmpty() }
+    if (custom.size > 1) return custom
+    return CategoryExpansion[keyword.trim()] ?: listOf(keyword)
+}
 
 class SearchViewModel(
     private val sources: MarketSourceRepository,
@@ -153,8 +202,8 @@ class SearchViewModel(
 
     fun selectHistory(keyword: String?) = _uiState.update { it.copy(selectedHistory = keyword) }
 
-    fun searchWith(keyword: String) {
-        _uiState.update { it.copy(keyword = keyword) }
+    fun searchWith(keyword: String, relaxed: Boolean = false) {
+        _uiState.update { it.copy(keyword = keyword, relaxed = relaxed) }
         runSearch()
     }
 
@@ -192,14 +241,22 @@ class SearchViewModel(
         }
         searchJob = viewModelScope.launch {
             val sources = _uiState.value.sources
-            val fetched = fetchPages(keyword, sources.associateWith { 0 })
+            val relaxed = _uiState.value.relaxed
+            val fetched = if (relaxed) {
+                fetchCategoryPages(expandCategory(keyword), sources)
+            } else {
+                fetchPages(keyword, sources.associateWith { 0 })
+            }
             // 单源故障不该挡住另一源的结果
             if (fetched.values.none { it.isSuccess }) {
                 val failure = firstError(fetched)
                 _uiState.update { it.copy(loading = false, errorMessage = failure?.message ?: "Search failed") }
                 return@launch
             }
-            val items = toItems(mergeApps(emptyList(), orderedApps(keyword, fetched)), emptyList())
+            val items = toItems(
+                mergeApps(emptyList(), orderedApps(keyword, fetched, relaxed)),
+                emptyList(),
+            )
             _uiState.update {
                 it.copy(
                     loading = false,
@@ -238,7 +295,7 @@ class SearchViewModel(
                 }
                 // 失败的源保留原页码，下次触发重试
                 paging = paging + pagingOf(fetched, nextPages)
-                val incoming = orderedApps(baseKeyword, fetched)
+                val incoming = orderedApps(baseKeyword, fetched, snapshot.relaxed)
                 // Dedup + commit under the staleness guard: a superseded search flips it, so its page is dropped.
                 val before = _uiState.value
                 if (before.activeKeyword != baseKeyword || before.searchEpoch != baseEpoch) break
@@ -265,6 +322,41 @@ class SearchViewModel(
         }
     }
 
+    /**
+     * 分类浏览专用：一个分类词往往只匹配到「XX中心」「XX助手」这类同名工具，
+     * 真正的应用（原神、王者荣耀）名字里根本没有「游戏」二字。
+     * 所以按分类并发搜多组关键词，把同一家商店的结果拼成一页。
+     */
+    private suspend fun fetchCategoryPages(
+        keywords: List<String>,
+        sources: Set<AppSource>,
+    ): Map<AppSource, Result<SearchPage>> = supervisorScope {
+        // 同源的多个关键词并发，不能串行——串行时 5 个词 × 单次超时 = 首屏几十秒空白。
+        val jobs = sources.map { source ->
+            source to async {
+                // 词表可能很长（Steam 移植 24 个名字），每源最多 6 个并发，避免把商店接口打爆
+                val throttle = Semaphore(CATEGORY_PER_SOURCE_CONCURRENCY)
+                val outcomes = keywords.map { keyword ->
+                    async { throttle.withPermit { runCatchingCancellable { searchSource(source, keyword, 0) } } }
+                }.awaitAll()
+                val merged = outcomes.mapNotNull { it.getOrNull() }
+                    .flatMap { it.items }
+                    .distinctBy { it.packageName }
+                if (merged.isEmpty() && outcomes.all { it.isFailure }) {
+                    Result.failure(outcomes.firstNotNullOfOrNull { it.exceptionOrNull() }!!)
+                } else {
+                    Result.success(SearchPage(items = merged, hasMore = false))
+                }
+            }
+        }
+        // 整批硬上限：到点就先用已经回来的源渲染，剩下的下一轮补，绝不整页干等。
+        withTimeoutOrNull(CATEGORY_BATCH_TIMEOUT_MILLIS) { jobs.map { it.second }.awaitAll() }
+        jobs.mapNotNull { (source, deferred) ->
+            if (!deferred.isCompleted || deferred.isCancelled) null
+            else runCatching { source to deferred.getCompleted() }.getOrNull()
+        }.toMap()
+    }
+
     /** 各源并发取指定页，单源异常收进 Result 交调用方判定。 */
     private suspend fun fetchPages(keyword: String, pages: Map<AppSource, Int>): Map<AppSource, Result<SearchPage>> =
         coroutineScope {
@@ -280,35 +372,45 @@ class SearchViewModel(
     }
 
     /**
-     * 全源结果的排序：先按「名字命中关键词的程度」排（完全一致 → 前缀 → 包含），
-     * 剩下的按源轮流交错，避免小米一家把前几十条全占了、别的商店被埋到底下。
+     * 全源结果的排序与过滤。
+     *
+     * 分五档：名称完全一致 → 名称前缀 → 名称包含 → 包名包含 → 发布者包含。
+     * 五档都不中的条目直接丢掉——各商店的接口对「关键词」的处理非常宽松，
+     * 搜一串乱码也能返回一整页无关应用，不过滤的话空状态永远出不来。
+     *
+     * 同一档内按来源轮流取，避免一家商店连排十几条把别的源埋掉。
      */
-    private fun orderedApps(keyword: String, fetched: Map<AppSource, Result<SearchPage>>): List<MarketAppInfo> {
+    private fun orderedApps(
+        keyword: String,
+        fetched: Map<AppSource, Result<SearchPage>>,
+        relaxed: Boolean = false,
+    ): List<MarketAppInfo> {
         val query = keyword.trim().lowercase()
         fun score(app: MarketAppInfo): Int {
+            if (query.isEmpty()) return 0
             val name = app.displayName.trim().lowercase()
+            val packageName = app.packageName.lowercase()
+            val publisher = app.publisherName.trim().lowercase()
             return when {
-                query.isEmpty() -> 3
                 name == query -> 0
                 name.startsWith(query) -> 1
                 name.contains(query) -> 2
-                else -> 3
+                packageName.contains(query) -> 3
+                publisher.contains(query) -> 4
+                else -> -1
             }
         }
         val matched = ArrayList<Triple<Int, Int, MarketAppInfo>>()
-        val leftovers = ArrayList<List<MarketAppInfo>>()
         AppSource.entries.forEachIndexed { index, source ->
-            val items = fetched[source]?.getOrNull()?.items.orEmpty()
-            val rest = ArrayList<MarketAppInfo>()
-            items.forEach { app ->
-                val s = score(app)
-                if (s <= 2) matched += Triple(s, index, app) else rest += app
+            fetched[source]?.getOrNull()?.items.orEmpty().forEach { app ->
+                val raw = if (relaxed) 0 else score(app)
+                // 分类浏览时未命中的不丢，统一降到最后一档，跟在命中项后面
+                val s = if (raw >= 0) raw else if (relaxed) LAST_TIER else -1
+                if (s >= 0) matched += Triple(s, index, app)
             }
-            leftovers += rest
         }
-        // 同一档命中里也让各商店轮流出现，避免一家连排十几条
-        val head = ArrayList<MarketAppInfo>()
-        (0..2).forEach { tier ->
+        val ordered = ArrayList<MarketAppInfo>()
+        (0..LAST_TIER).forEach { tier ->
             val buckets = AppSource.entries.indices.map { index ->
                 matched.filter { it.first == tier && it.second == index }.map { it.third }
             }
@@ -317,7 +419,7 @@ class SearchViewModel(
                 var progressed = false
                 buckets.forEach { list ->
                     if (round < list.size) {
-                        head += list[round]
+                        ordered += list[round]
                         progressed = true
                     }
                 }
@@ -325,20 +427,7 @@ class SearchViewModel(
                 round++
             }
         }
-        val interleaved = ArrayList<MarketAppInfo>()
-        var round = 0
-        while (true) {
-            var progressed = false
-            leftovers.forEach { list ->
-                if (round < list.size) {
-                    interleaved += list[round]
-                    progressed = true
-                }
-            }
-            if (!progressed) break
-            round++
-        }
-        return (head + interleaved).distinctBy { it.packageName }
+        return ordered.distinctBy { it.packageName }
     }
 
     private fun pagingOf(

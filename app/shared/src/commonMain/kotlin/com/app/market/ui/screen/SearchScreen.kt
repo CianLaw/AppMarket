@@ -1,5 +1,7 @@
 package com.app.market.ui.screen
 
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.expandHorizontally
@@ -62,11 +64,15 @@ import com.app.market.resources.cancel
 import com.app.market.resources.clear_history
 import com.app.market.resources.nav_search
 import com.app.market.resources.no_results
+import com.app.market.resources.no_results_hint
 import com.app.market.resources.open
 import com.app.market.resources.reserve
 import com.app.market.resources.search_hint
 import com.app.market.resources.search_history
 import com.app.market.resources.update
+import com.app.market.ui.component.LinearSweepBar
+import com.app.market.ui.component.MarketEmptyState
+import com.app.market.ui.component.SkeletonAppList
 import com.app.market.ui.component.AdaptiveTopAppBar
 import com.app.market.ui.component.AppRow
 import com.app.market.ui.component.LoadingBox
@@ -94,7 +100,7 @@ import top.yukonga.miuix.kmp.theme.MiuixTheme
 import top.yukonga.miuix.kmp.utils.overScrollVertical
 import top.yukonga.miuix.kmp.utils.scrollEndHaptic
 import kotlin.math.roundToInt
-import com.app.market.ui.component.edgeFade
+import com.app.market.ui.component.EdgeFadeScaffold
 
 @OptIn(ExperimentalFoundationApi::class, ExperimentalLayoutApi::class)
 @Composable
@@ -179,14 +185,15 @@ fun SearchTab(
 
     val backdrop = rememberBlurBackdrop()
     val blurActive = backdrop != null
-    val barColor = if (blurActive) Color.Transparent else MiuixTheme.colorScheme.surface
 
-    Scaffold(
-        topBar = {
+    EdgeFadeScaffold(
+        title = "",
+        scrollBehavior = scrollBehavior,
+        topBarOverride = {
             BlurredBar(backdrop = backdrop, blurActive = blurActive) {
                 AdaptiveTopAppBar(
                     title = stringResource(Res.string.nav_search),
-                    color = barColor,
+                    color = Color.Transparent,
                     scrollBehavior = scrollBehavior,
                     navigationIcon = navigationIcon,
                     bottomContent = {
@@ -231,8 +238,7 @@ fun SearchTab(
                 )
             }
         },
-    ) { innerPadding ->
-        val backdropModifier = if (backdrop != null) Modifier.layerBackdrop(backdrop) else Modifier
+    ) { innerPadding, backdropModifier ->
         val contentPadding = PaddingValues(
             start = 12.dp,
             end = 12.dp,
@@ -248,7 +254,13 @@ fun SearchTab(
                 label = "search",
             ) { fullScreenLoading ->
                 if (fullScreenLoading) {
-                    LoadingBox(Modifier.fillMaxSize().padding(contentPadding))
+                    // 骨架屏：按真实结果行的形状先占位（图标 / 名称 / 按钮），比转圈更接近「马上就来」。
+                    SkeletonAppList(
+                        count = 7,
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .padding(contentPadding),
+                    )
                 } else {
                     SearchResultsList(
                         state = state,
@@ -301,8 +313,7 @@ private fun SearchResultsList(
             .fillMaxSize()
             .scrollEndHaptic()
             .overScrollVertical()
-            .nestedScroll(scrollBehavior.nestedScrollConnection)
-            .edgeFade(MiuixTheme.colorScheme.surface, top = 4.dp, bottom = 26.dp),
+            .nestedScroll(scrollBehavior.nestedScrollConnection),
         verticalArrangement = Arrangement.spacedBy(12.dp),
         contentPadding = contentPadding,
     ) {
@@ -319,10 +330,9 @@ private fun SearchResultsList(
             }
         } else if (state.showNoResults) {
             item(key = "empty") {
-                Text(
-                    noResults,
-                    color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-                    modifier = Modifier.padding(horizontal = 4.dp)
+                MarketEmptyState(
+                    title = noResults,
+                    hint = stringResource(Res.string.no_results_hint),
                 )
             }
         }
@@ -356,7 +366,7 @@ private fun SearchResultsList(
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
                         verticalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
-                        state.history.forEach { item ->
+                        state.history.take(HistoryMaxShown).forEach { item ->
                             val selected = state.selectedHistory == item
                             Box(
                                 modifier = Modifier
@@ -373,7 +383,13 @@ private fun SearchResultsList(
                                     modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp),
                                     verticalAlignment = Alignment.CenterVertically,
                                 ) {
-                                    Text(item, style = MiuixTheme.textStyles.body1)
+                                    Text(
+                                        text = item,
+                                        style = MiuixTheme.textStyles.body1,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                        modifier = Modifier.widthIn(max = 150.dp),
+                                    )
                                     AnimatedVisibility(
                                         visible = selected,
                                         enter = expandHorizontally(expandFrom = Alignment.Start) + fadeIn(),
@@ -429,7 +445,22 @@ private fun SearchResultsList(
         }
 
         if (state.loadingMore) {
-            item(key = "loadmore") { LoadingBox() }
+            item(key = "loadmore") {
+                Box(
+                    modifier = Modifier.fillMaxWidth().padding(vertical = 18.dp),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    LinearSweepBar(
+                        progress = 1f,
+                        active = true,
+                        color = MiuixTheme.colorScheme.primary,
+                        trackColor = MiuixTheme.colorScheme.onSurface.copy(alpha = 0.08f),
+                        width = 96.dp,
+                    )
+                }
+            }
         }
     }
 }
+
+private const val HistoryMaxShown = 6

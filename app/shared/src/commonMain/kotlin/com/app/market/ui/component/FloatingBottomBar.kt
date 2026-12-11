@@ -7,6 +7,8 @@ import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.EaseOut
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.background
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.foundation.border
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
@@ -220,7 +222,7 @@ fun FloatingBottomBar(
     val accentColor = MiuixTheme.colorScheme.primary
     val tabContentColor = MiuixTheme.colorScheme.onSurface
     val surfaceContainer = MiuixTheme.colorScheme.surfaceContainer
-    val containerColor = if (isBlurEnabled) surfaceContainer.copy(alpha = 0.4f) else surfaceContainer
+    val containerColor = if (isBlurEnabled) surfaceContainer.copy(alpha = 0.4f) else surfaceContainer.copy(alpha = 0.92f)
     val tabsBackdrop = rememberLayerBackdrop()
     val density = LocalDensity.current
     val isLtr = LocalLayoutDirection.current == LayoutDirection.Ltr
@@ -299,6 +301,7 @@ fun FloatingBottomBar(
     val interactiveHighlight = remember(animationScope, isLtr, dampedDragAnimation) {
         InteractiveHighlight(
             animationScope = animationScope,
+            cornerRadius = 26.dp,
             position = { size, _ ->
                 Offset(
                     x = if (isLtr) {
@@ -340,8 +343,9 @@ fun FloatingBottomBar(
                             effects = {
                                 padding = maxOf(padding, 40.dp.toPx())
                                 vibrancy()
-                                blur(4.dp.toPx(), 4.dp.toPx())
-                                lens(refractionHeight = 24.dp.toPx(), refractionAmount = 24.dp.toPx())
+                                // 折射(lens)是这套效果里最贵的一层，切 tab 时每帧重算会直接掉帧；
+                                // 只留模糊和提亮，观感差别很小，帧率差很多。
+                                blur(3.dp.toPx(), 3.dp.toPx())
                             },
                             highlight = { baseHighlight.value.copy(alpha = 0.75f) },
                             layerBlock = {
@@ -353,7 +357,19 @@ fun FloatingBottomBar(
                             onDrawSurface = { drawRect(containerColor) },
                         )
                     } else {
-                        Modifier.background(containerColor, pillShape)
+                        // 没有 RuntimeShader 的平台（桌面）拿不到实时模糊，就用手工玻璃：
+                        // 半透明底 + 顶部亮到底部暗的 1dp 描边，边缘才不是一块死色。
+                        Modifier
+                            .background(containerColor, pillShape)
+                            .border(
+                                width = 1.dp,
+                                brush = Brush.verticalGradient(
+                                    0f to Color.White.copy(alpha = 0.30f),
+                                    0.45f to Color.White.copy(alpha = 0.08f),
+                                    1f to Color.White.copy(alpha = 0.14f),
+                                ),
+                                shape = pillShape,
+                            )
                     },
                 )
                 .then(
@@ -387,8 +403,7 @@ fun FloatingBottomBar(
                             shape = { pillShape },
                             effects = {
                                 vibrancy()
-                                blur(4.dp.toPx(), 4.dp.toPx())
-                                lens(refractionHeight = 24.dp.toPx(), refractionAmount = 24.dp.toPx())
+                                blur(3.dp.toPx(), 3.dp.toPx())
                             },
                             onDrawSurface = { drawRect(containerColor) },
                         )
@@ -415,13 +430,16 @@ fun FloatingBottomBar(
                             backdrop = combinedBackdrop,
                             shape = { pillShape },
                             effects = {
+                                // 滑动指示器上的折射：只在按下去的时候才画，正常切 tab 不跑 shader
                                 val progress = dampedDragAnimation.pressProgress
-                                lens(
-                                    refractionHeight = 10.dp.toPx() * progress,
-                                    refractionAmount = 14.dp.toPx() * progress,
-                                    depthEffect = true,
-                                    chromaticAberration = 0.5f,
-                                )
+                                if (progress > 0.01f) {
+                                    lens(
+                                        refractionHeight = 8.dp.toPx() * progress,
+                                        refractionAmount = 10.dp.toPx() * progress,
+                                        depthEffect = true,
+                                        chromaticAberration = 0.5f,
+                                    )
+                                }
                             },
                             highlight = { pillHighlight.value.copy(alpha = dampedDragAnimation.pressProgress) },
                             layerBlock = {

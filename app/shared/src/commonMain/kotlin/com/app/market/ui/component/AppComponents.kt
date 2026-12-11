@@ -29,19 +29,24 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Constraints
@@ -49,6 +54,8 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.unit.times
+import androidx.compose.ui.unit.toSize
+import com.app.market.ui.navigation.AppLaunchOrigin
 import com.app.market.ui.util.IconInsets
 import com.app.market.ui.util.IconInsetsCache
 import com.app.market.ui.util.computeIconInsets
@@ -339,6 +346,8 @@ fun AppRow(
     grouped: Boolean = false,
 ) {
     val hasMenu = onIgnoreOnce != null && onIgnorePermanent != null
+    val windowInfo = LocalWindowInfo.current
+    var iconRect by remember(app.packageName) { mutableStateOf(Rect.Zero) }
     val showMenu = remember { mutableStateOf(false) }
     var menuMounted by remember { mutableStateOf(false) }
     val onRowLongPress = if (hasMenu) {
@@ -390,7 +399,10 @@ fun AppRow(
                         .padding(
                             start = if (grouped) 0.dp else 3 * spSize,
                             top = if (grouped) 0.dp else 3 * spSize
-                        ),
+                        )
+                        .onGloballyPositioned {
+                            iconRect = Rect(it.localToRoot(Offset.Zero), it.size.toSize())
+                        },
                 )
                 Column(Modifier.weight(1f)) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
@@ -475,7 +487,10 @@ fun AppRow(
             modifier = modifier
                 .fillMaxWidth()
                 .combinedClickable(
-                    onClick = onOpenDetail,
+                    onClick = {
+                        AppLaunchOrigin.prepare(iconRect, windowInfo.containerSize)
+                        onOpenDetail()
+                    },
                     onLongClick = onRowLongPress,
                 )
                 .padding(13.dp),
@@ -488,7 +503,10 @@ fun AppRow(
             modifier = modifier
                 .fillMaxWidth()
                 .combinedClickable(
-                    onClick = onOpenDetail,
+                    onClick = {
+                        AppLaunchOrigin.prepare(iconRect, windowInfo.containerSize)
+                        onOpenDetail()
+                    },
                     onLongClick = onRowLongPress,
                 )
                 .padding(horizontal = 16.dp, vertical = 12.dp),
@@ -715,6 +733,34 @@ internal fun IgnoreUpdateMenu(
                 isSelected = false,
                 index = 1,
                 onSelectedIndexChange = { onIgnorePermanent() },
+            )
+        }
+    }
+}
+
+/** 统一的空态：一行主文案 + 一行可选提示，居中。不用图标，避免和 loading 混淆。 */
+@Composable
+fun MarketEmptyState(
+    title: String,
+    modifier: Modifier = Modifier,
+    hint: String? = null,
+) {
+    Column(
+        modifier = modifier.fillMaxWidth().padding(horizontal = 32.dp, vertical = 56.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        Text(
+            text = title,
+            color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+            style = MiuixTheme.textStyles.body2,
+        )
+        if (!hint.isNullOrBlank()) {
+            Text(
+                text = hint,
+                color = MiuixTheme.colorScheme.onSurfaceVariantSummary.copy(alpha = 0.65f),
+                style = MiuixTheme.textStyles.footnote2,
+                textAlign = TextAlign.Center,
             )
         }
     }

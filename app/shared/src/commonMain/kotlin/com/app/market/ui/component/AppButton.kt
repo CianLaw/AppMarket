@@ -93,7 +93,7 @@ fun AppButton(
 ) {
     Button(
         onClick = onClick,
-        modifier = modifier,
+        modifier = modifier.pressScale(),
         enabled = enabled,
         cornerRadius = cornerRadius,
         minWidth = minWidth,
@@ -331,6 +331,7 @@ private fun DownloadProgressButton(
             .widthIn(min = ButtonDefaults.MinWidth)
             .heightIn(min = minHeight)
             .squircleSurface(color = base, cornerRadius = 100.dp)
+            .pressScale()
             .clickable(onClick = onClick),
         contentAlignment = Alignment.Center,
     ) {

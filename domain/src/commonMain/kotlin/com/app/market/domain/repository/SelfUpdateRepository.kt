@@ -12,4 +12,10 @@ interface SelfUpdateRepository {
 
     /** 写入更新源；传空串等于清空。 */
     suspend fun setUpdateSource(repo: String)
+
+    /** 用户点过「以后再说」的版本号；空串表示没忽略过。 */
+    suspend fun ignoredVersion(): String
+
+    /** 记下不再自动提醒的版本号。 */
+    suspend fun setIgnoredVersion(version: String)
 }

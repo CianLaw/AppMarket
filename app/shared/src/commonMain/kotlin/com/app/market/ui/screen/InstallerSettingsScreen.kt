@@ -48,7 +48,7 @@ import top.yukonga.miuix.kmp.basic.Card
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.preference.RadioButtonLocation
 import top.yukonga.miuix.kmp.preference.RadioButtonPreference
-import top.yukonga.miuix.kmp.preference.SwitchPreference
+import com.app.market.ui.component.UiverseSwitchPreference
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import top.yukonga.miuix.kmp.utils.overScrollVertical
 import top.yukonga.miuix.kmp.utils.scrollEndHaptic
@@ -118,7 +118,7 @@ fun InstallerSettingsScreen(
             item(key = "save") {
                 val deleteAfterInstall = state.mode == InstallerMode.THIRD_PARTY
                 Card(modifier = Modifier.fillMaxWidth(), cornerRadius = AppRadius.card) {
-                    SwitchPreference(
+                    UiverseSwitchPreference(
                         title = stringResource(
                             if (deleteAfterInstall) {
                                 Res.string.installer_delete_after_install
@@ -142,7 +142,7 @@ fun InstallerSettingsScreen(
                         state.mode == InstallerMode.STANDARD &&
                         state.userActionNotRequiredConfigurable
                     ) {
-                        SwitchPreference(
+                        UiverseSwitchPreference(
                             title = stringResource(Res.string.installer_no_user_action),
                             summary = stringResource(Res.string.installer_no_user_action_summary),
                             checked = state.userActionNotRequiredEnabled,

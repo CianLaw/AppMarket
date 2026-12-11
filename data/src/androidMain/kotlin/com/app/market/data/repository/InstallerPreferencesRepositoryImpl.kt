@@ -82,6 +82,22 @@ internal class InstallerPreferencesRepositoryImpl(
         preferences.put(InstallerPreferenceKeys.XiaomiIslandOptimization, enabled)
     }
 
+    override fun fluidCloudSupported(): Boolean {
+        // 流体云只在 OPPO 系（OPPO / 一加 / realme）+ Android 16 以上才有意义
+        if (Build.VERSION.SDK_INT < 36) return false
+        val maker = Build.MANUFACTURER.lowercase()
+        val brand = Build.BRAND.lowercase()
+        val oplus = setOf("oppo", "oneplus", "realme")
+        return maker in oplus || brand in oplus
+    }
+
+    override suspend fun fluidCloudEnabled(): Boolean =
+        preferences.read(InstallerPreferenceKeys.FluidCloud)
+
+    override suspend fun setFluidCloudEnabled(enabled: Boolean) {
+        preferences.put(InstallerPreferenceKeys.FluidCloud, enabled)
+    }
+
     private suspend fun migrateSavePreference() = migrationMutex.withLock {
         if (preferences.read(InstallerPreferenceKeys.SaveToDownloadsMigrated)) return@withLock
         val legacyDeleteAfterInstall = preferences.read(InstallerPreferenceKeys.LegacyDeleteAfterInstall)

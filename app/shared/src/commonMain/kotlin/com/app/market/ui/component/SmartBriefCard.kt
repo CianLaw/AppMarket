@@ -28,7 +28,9 @@ import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.app.market.resources.Res
@@ -59,6 +61,7 @@ import com.app.market.ui.theme.AppRadius
 fun SmartBriefCard(
     brief: SmartBrief,
     modifier: Modifier = Modifier,
+    extra: (@Composable () -> Unit)? = null,
 ) {
     var expanded by remember(brief.headline) { mutableStateOf(false) }
     CollapsibleSection(
@@ -68,25 +71,39 @@ fun SmartBriefCard(
         onToggle = { expanded = !expanded },
         modifier = modifier,
     ) {
-        val labelWidth = if (isChineseUi()) 48.dp else 88.dp
-        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        // 标签列按「三个汉字的实际宽度」算，而不是拍一个 54dp：
+        // 系统字体放大后 54dp 装不下「是什么」，会被折成两行。
+        val labelFontSize = 11.sp
+        val labelWidth = if (isChineseUi()) {
+            with(LocalDensity.current) { labelFontSize.toDp() * 3 + 2.dp }
+        } else {
+            96.dp
+        }
+        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
             BriefLine(
                 label = stringResource(Res.string.brief_what),
                 text = brief.headline,
                 emphasis = true,
                 labelWidth = labelWidth,
+                labelSize = labelFontSize,
             )
             BriefLine(
                 label = stringResource(Res.string.brief_who),
                 text = brief.audience,
                 labelWidth = labelWidth,
+                labelSize = labelFontSize,
             )
             BriefLine(
                 label = stringResource(Res.string.brief_watch),
                 text = brief.caution,
                 color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
                 labelWidth = labelWidth,
+                labelSize = labelFontSize,
             )
+            if (extra != null) {
+                Spacer(Modifier.height(2.dp))
+                extra()
+            }
         }
     }
 }
@@ -169,13 +186,6 @@ fun CollapsibleSection(
                         .fillMaxWidth()
                         .padding(start = 14.dp, end = 14.dp, bottom = 16.dp),
                 ) {
-                    Box(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(bottom = 12.dp)
-                            .height(0.5.dp)
-                            .background(MiuixTheme.colorScheme.onSurface.copy(alpha = 0.08f)),
-                    )
                     content()
                 }
             }
@@ -190,20 +200,28 @@ private fun BriefLine(
     emphasis: Boolean = false,
     color: Color = MiuixTheme.colorScheme.onSurface,
     labelWidth: Dp = 48.dp,
+    labelSize: TextUnit = 12.sp,
 ) {
-    Row(modifier = Modifier.fillMaxWidth()) {
+    Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.Top) {
+        // 标签必须一行写完：之前固定 48dp 卡住「是什么」，折成「是什 / 么」两行，
+        // 三行标签高低不齐，看着最脏的就是这个。
         Text(
             text = label,
             color = MiuixTheme.colorScheme.primary,
-            style = MiuixTheme.textStyles.body2.copy(lineHeight = 18.sp),
+            fontSize = labelSize,
+            lineHeight = 20.sp,
+            maxLines = 1,
+            softWrap = false,
             modifier = Modifier.width(labelWidth),
         )
-        Spacer(Modifier.width(8.dp))
+        Spacer(Modifier.width(10.dp))
         Text(
             text = text,
             color = if (emphasis) MiuixTheme.colorScheme.onSurface else color,
-            style = (if (emphasis) MiuixTheme.textStyles.main else MiuixTheme.textStyles.body2)
-                .copy(lineHeight = if (emphasis) 22.sp else 18.sp),
+            fontSize = if (emphasis) 15.sp else 14.sp,
+            lineHeight = if (emphasis) 21.sp else 20.sp,
+            fontWeight = if (emphasis) FontWeight.Medium else FontWeight.Normal,
+            modifier = Modifier.weight(1f),
         )
     }
 }

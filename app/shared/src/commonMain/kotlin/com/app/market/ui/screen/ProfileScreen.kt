@@ -1,5 +1,13 @@
 package com.app.market.ui.screen
 
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -18,8 +26,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import com.app.market.domain.model.market.MarketAppInfo
 import com.app.market.resources.profile_col_apps_count
 import com.app.market.resources.profile_col_tasks
-import com.app.market.resources.profile_col_updates
-import com.app.market.resources.profile_explore_title
 import com.app.market.resources.install
 import top.yukonga.miuix.kmp.icon.extended.Search
 import top.yukonga.miuix.kmp.icon.extended.Messages
@@ -39,7 +45,12 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalUriHandler
@@ -55,6 +66,7 @@ import com.app.market.domain.model.update.SelfUpdateResult
 import com.app.market.domain.repository.DownloadRepository
 import com.app.market.domain.repository.GithubAccountRepository
 import com.app.market.domain.repository.LibraryRepository
+import com.app.market.domain.model.update.SelfUpdateInfo
 import com.app.market.domain.repository.SelfUpdateRepository
 import com.app.market.resources.Res
 import com.app.market.resources.about
@@ -102,6 +114,7 @@ import com.app.market.resources.profile_update_source_hint
 import com.app.market.resources.profile_update_started
 import com.app.market.resources.profile_update_try_again
 import com.app.market.resources.profile_update_available
+import com.app.market.resources.profile_update_latest
 import com.app.market.resources.save
 import com.app.market.resources.profile_update_checking
 import com.app.market.resources.profile_updates_none
@@ -115,6 +128,7 @@ import com.app.market.ui.component.MainTabScaffold
 import com.app.market.ui.component.PageVerticalPadding
 import com.app.market.ui.component.SectionTitle
 import com.app.market.ui.util.appFailureText
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import misc.VersionInfo
 import org.jetbrains.compose.resources.painterResource
@@ -133,8 +147,10 @@ import top.yukonga.miuix.kmp.theme.MiuixTheme
 import top.yukonga.miuix.kmp.utils.overScrollVertical
 import top.yukonga.miuix.kmp.utils.scrollEndHaptic
 import com.app.market.ui.component.GlassDialog
-import com.app.market.ui.component.edgeFade
+import com.app.market.ui.component.UpdatePromptDialog
 import com.app.market.ui.theme.AppRadius
+import top.yukonga.miuix.kmp.icon.extended.ChevronForward
+import com.app.market.ui.component.MarqueeText
 
 /**
  * 「我的」页：账号卡 + 本地应用管理入口 + 更多。
@@ -142,10 +158,6 @@ import com.app.market.ui.theme.AppRadius
  */
 @Composable
 fun ProfileTab(
-    updatesCount: Int,
-    updateIcons: List<String> = emptyList(),
-    recommended: List<MarketAppInfo> = emptyList(),
-    onClickApp: (MarketAppInfo) -> Unit = {},
     onNavigateSearch: () -> Unit = {},
     appManagementSupported: Boolean,
     bottomPadding: Dp,
@@ -176,10 +188,53 @@ fun ProfileTab(
     var updateSource by remember { mutableStateOf("") }
     var showSourceDialog by remember { mutableStateOf(false) }
     var selfUpdateStarted by remember { mutableStateOf(false) }
+    var showUpToDate by remember { mutableStateOf(false) }
+    var promptInfo by remember { mutableStateOf<SelfUpdateInfo?>(null) }
 
     val currentVersion = VersionInfo.VERSION_NAME
     val checkingText = stringResource(Res.string.profile_update_checking)
     val currentVersionText = stringResource(Res.string.profile_current_version, currentVersion)
+
+    // 自更新：有直链就应用内下载，没挂 APK 就退回发布页
+    fun startSelfUpdate(info: SelfUpdateInfo) {
+        if (info.apkUrl.isBlank()) {
+            if (info.releaseUrl.isNotBlank()) uriHandler.openUri(info.releaseUrl)
+            return
+        }
+        downloads.start(
+            DownloadMeta(
+                appId = SELF_APP_ID,
+                packageName = SELF_PACKAGE_NAME,
+                displayName = "万象集",
+                versionName = info.versionName,
+                versionCode = 0L,
+                url = info.apkUrl,
+                size = info.apkSize,
+                changeLog = info.notes.take(500),
+            )
+        )
+        selfUpdateStarted = true
+    }
+
+    // 统一的「查一次」：转圈 → 出结果；已是最新时给一个短暂的对勾，避免查完没反应
+    fun runCheck() {
+        if (checking) return
+        checking = true
+        checkResult = null
+        scope.launch {
+            val result = selfUpdate.checkLatest(currentVersion)
+            checkResult = result
+            checking = false
+            if (result is SelfUpdateResult.Available) {
+                if (selfUpdate.ignoredVersion() != result.info.versionName) promptInfo = result.info
+            }
+            if (result is SelfUpdateResult.UpToDate) {
+                showUpToDate = true
+                delay(1700)
+                showUpToDate = false
+            }
+        }
+    }
 
     LaunchedEffect(refreshKey) {
         // 首次进入时把本地账号读进状态流，之后登录/退出由状态流自动推送
@@ -220,7 +275,7 @@ fun ProfileTab(
         selfState?.isComplete == true -> stringResource(Res.string.profile_update_downloaded)
         selfState?.phase == DownloadPhase.INSTALLING -> stringResource(Res.string.profile_update_installing)
         selfState != null && selfState?.phase in setOf(DownloadPhase.DOWNLOADING, DownloadPhase.QUEUED) ->
-            stringResource(Res.string.profile_update_downloading, selfState?.progress ?: 0)
+            stringResource(Res.string.profile_update_downloading) + " ${selfState?.progress ?: 0}%"
         selfUpdateStarted -> stringResource(Res.string.profile_update_started)
         selfApkReady -> {
             val size = updateAvailable?.info?.apkSize ?: 0L
@@ -238,6 +293,12 @@ fun ProfileTab(
         checkResult is SelfUpdateResult.Failed ->
             if (failedCode != null && failedCode != AppFailureCode.UNKNOWN) failedText
             else (checkResult as SelfUpdateResult.Failed).message
+        // 查过了且是最新，就别再顶着「还没设置更新源」——内置清单已经能用了
+        (checkResult as? SelfUpdateResult.UpToDate) != null ->
+            stringResource(
+                Res.string.profile_update_latest,
+                (checkResult as SelfUpdateResult.UpToDate).currentVersion,
+            )
         updateSource.isBlank() -> currentVersionText + stringResource(Res.string.profile_update_no_source_suffix)
         else -> currentVersionText
     }
@@ -270,8 +331,7 @@ fun ProfileTab(
                 .then(backdropModifier)
                 .scrollEndHaptic()
                 .overScrollVertical()
-                .nestedScroll(scrollBehavior.nestedScrollConnection)
-                .edgeFade(MiuixTheme.colorScheme.surface, top = 6.dp, bottom = 26.dp),
+                .nestedScroll(scrollBehavior.nestedScrollConnection),
             contentPadding = PaddingValues(
                 top = topPadding + PageVerticalPadding,
                 bottom = bottomPadding + PageVerticalPadding,
@@ -289,63 +349,30 @@ fun ProfileTab(
             }
 
             item(key = "overview") {
+                // 三列：浏览记录 / 我的收藏 / 我的下载。待更新不在这里——
+                // 今日页顶部的「N 个应用可更新」卡片已经是它的唯一入口，避免两处重复。
                 OverviewCard(
-                    updatesCount = updatesCount,
-                    updateIcons = updateIcons,
+                    historyCount = historyCount,
                     favoritesCount = favoritesCount,
                     favoriteIcons = favoriteIcons,
                     downloadIcons = activeDownloads,
                     downloadsCount = activeDownloadCount,
-                    onUpdates = onNavigateUpdates,
+                    onHistory = onNavigateHistory,
                     onFavorites = onNavigateFavorites,
                     onDownloads = onNavigateDownloads,
                 )
             }
 
-            if (recommended.isNotEmpty()) {
-                item(key = "explore") {
-                    ExploreCard(items = recommended, onClickApp = onClickApp)
-                }
-            }
-
-            item(key = "apps_title") { SectionTitle(text = stringResource(Res.string.profile_section_my_apps)) }
-            item(key = "apps") {
-                Column(modifier = Modifier.fillMaxWidth()) {
-                    ArrowPreference(
-                        title = stringResource(Res.string.profile_my_downloads),
-                        summary = stringResource(Res.string.profile_my_downloads_summary),
-                        onClick = onNavigateDownloads,
-                    )
-                    ArrowPreference(
-                        title = stringResource(Res.string.profile_my_favorites),
-                        summary = stringResource(
-                            if (favoritesCount == 1) Res.string.profile_count_item else Res.string.profile_count_items,
-                            favoritesCount.toString(),
-                        ),
-                        onClick = onNavigateFavorites,
-                    )
-                    ArrowPreference(
-                        title = stringResource(Res.string.profile_browsing_history),
-                        summary = stringResource(
-                            if (historyCount == 1) Res.string.profile_count_item else Res.string.profile_count_items,
-                            historyCount.toString(),
-                        ),
-                        onClick = onNavigateHistory,
-                    )
-                    if (appManagementSupported) {
+            // 「我的应用」只剩「已安装应用」这一项，桌面端没有包管理能力就直接整组不显示，避免空标题。
+            if (appManagementSupported) {
+                item(key = "apps_title") { SectionTitle(text = stringResource(Res.string.profile_section_my_apps)) }
+                item(key = "apps") {
+                    Column(modifier = Modifier.fillMaxWidth()) {
+                        // 浏览记录 / 收藏 / 下载 都在上面的三列概览卡里，这里不再重复列一遍入口。
                         ArrowPreference(
                             title = stringResource(Res.string.installed_apps),
                             summary = stringResource(Res.string.installed_apps_summary),
                             onClick = onNavigateInstalledApps,
-                        )
-                        ArrowPreference(
-                            title = stringResource(Res.string.nav_updates),
-                            summary = if (updatesCount > 0) {
-                                stringResource(Res.string.profile_updates_pending, updatesCount.toString())
-                            } else {
-                                stringResource(Res.string.profile_updates_none)
-                            },
-                            onClick = onNavigateUpdates,
                         )
                     }
                 }
@@ -365,63 +392,56 @@ fun ProfileTab(
             item(key = "more_title") { SectionTitle(text = stringResource(Res.string.profile_section_more)) }
             item(key = "more") {
                 Column(modifier = Modifier.fillMaxWidth()) {
-                    ArrowPreference(
+                    // 这一行的副标题会很长（版本号、进度、失败原因），miuix 的 ArrowPreference
+                    // 只吃 String，溢出就直接截断，所以这里自绘一行：文字超宽走跑马灯。
+                    val statusSlot: (@Composable () -> Unit)? = when {
+                        checking -> { { SpinningRing() } }
+                        showUpToDate -> { { CheckMark() } }
+                        updateAvailable != null -> { { PulsingDot() } }
+                        else -> null
+                    }
+                    UpdateCheckRow(
                         title = stringResource(Res.string.profile_check_update),
                         summary = checkSummary,
                         onClick = {
                             val available = updateAvailable
                             when {
                                 selfUpdateStarted -> onNavigateDownloads()
-                                // 没填更新源就直接把输入框递到眼前，别只丢一句「未配置」
-                                updateSource.isBlank() -> showSourceDialog = true
-                                available != null && available.info.apkUrl.isNotBlank() -> {
-                                    downloads.start(
-                                        DownloadMeta(
-                                            appId = SELF_APP_ID,
-                                            packageName = SELF_PACKAGE_NAME,
-                                            displayName = "AppMarket",
-                                            versionName = available.info.versionName,
-                                            versionCode = 0L,
-                                            url = available.info.apkUrl,
-                                            size = available.info.apkSize,
-                                            changeLog = available.info.notes.take(500),
-                                        )
-                                    )
-                                    selfUpdateStarted = true
-                                }
+                                // 没配源也先查一次：内置清单开箱可用，查不到再让用户填
+                                available != null && available.info.apkUrl.isNotBlank() ->
+                                    startSelfUpdate(available.info)
                                 available != null && available.info.releaseUrl.isNotBlank() -> {
                                     uriHandler.openUri(available.info.releaseUrl)
                                 }
-                                !checking -> {
-                                    checking = true
-                                    checkResult = null
-                                    scope.launch {
-                                        checkResult = selfUpdate.checkLatest(currentVersion)
-                                        checking = false
-                                    }
-                                }
+                                !checking -> runCheck()
                             }
                         },
+                        // 右侧状态位：检查中转圈，查到新版本亮红点，都不挡箭头
+                        endContent = statusSlot,
                     )
                     ArrowPreference(
                         title = stringResource(Res.string.profile_update_source),
                         summary = updateSource.ifBlank { stringResource(Res.string.profile_update_source_empty) },
                         onClick = { showSourceDialog = true },
                     )
-                    ArrowPreference(
-                        title = stringResource(Res.string.profile_help_feedback),
-                        summary = stringResource(Res.string.profile_help_feedback_summary),
-                        onClick = onNavigateFeedback,
-                    )
-                    ArrowPreference(
-                        title = stringResource(Res.string.about),
-                        summary = stringResource(Res.string.about_summary),
-                        onClick = onNavigateAbout,
-                    )
+                    // 帮助与反馈已经在右上角的圆形按钮上，关于在「设置」里有；这里都不再重复。
                 }
             }
         }
     }
+
+    UpdatePromptDialog(
+        info = promptInfo,
+        onDismiss = {
+            val version = promptInfo?.versionName.orEmpty()
+            promptInfo = null
+            if (version.isNotBlank()) scope.launch { selfUpdate.setIgnoredVersion(version) }
+        },
+        onUpdate = {
+            promptInfo?.let { startSelfUpdate(it) }
+            promptInfo = null
+        },
+    )
 
     UpdateSourceDialog(
         show = showSourceDialog,
@@ -436,18 +456,94 @@ fun ProfileTab(
                 checkResult = null
                 selfUpdateStarted = false
                 // 填完顺手查一次，省得再点一下
-                if (saved.isNotBlank()) {
-                    checking = true
-                    checkResult = selfUpdate.checkLatest(currentVersion)
-                    checking = false
-                }
+                if (saved.isNotBlank()) runCheck()
             }
         },
     )
 }
 
-private const val SELF_APP_ID = 1L
+private const val SELF_APP_ID = 0L
 private const val SELF_PACKAGE_NAME = "com.app.market"
+
+/** 检查更新时的细弧线转圈，2dp 描边、900ms 一圈。 */
+@Composable
+private fun SpinningRing(
+    modifier: Modifier = Modifier,
+    size: Dp = 15.dp,
+) {
+    val transition = rememberInfiniteTransition(label = "update-spin")
+    val angle by transition.animateFloat(
+        initialValue = 0f,
+        targetValue = 360f,
+        animationSpec = infiniteRepeatable(tween(900, easing = LinearEasing)),
+        label = "update-spin-angle",
+    )
+    val color = MiuixTheme.colorScheme.primary
+    Canvas(modifier = modifier.size(size)) {
+        val stroke = 2.dp.toPx()
+        val inset = stroke / 2f
+        drawArc(
+            color = color.copy(alpha = 0.18f),
+            startAngle = 0f,
+            sweepAngle = 360f,
+            useCenter = false,
+            topLeft = Offset(inset, inset),
+            size = Size(this.size.width - stroke, this.size.height - stroke),
+            style = Stroke(width = stroke),
+        )
+        drawArc(
+            color = color,
+            startAngle = angle,
+            sweepAngle = 240f,
+            useCenter = false,
+            topLeft = Offset(inset, inset),
+            size = Size(this.size.width - stroke, this.size.height - stroke),
+            style = Stroke(width = stroke, cap = StrokeCap.Round),
+        )
+    }
+}
+
+/** 检查完「已是最新」时弹一下的绿色对勾。 */
+@Composable
+private fun CheckMark(modifier: Modifier = Modifier) {
+    val progress = remember { Animatable(0f) }
+    LaunchedEffect(Unit) {
+        progress.snapTo(0f)
+        progress.animateTo(1f, tween(260))
+    }
+    val green = Color(0xFF1FA05A)
+    Canvas(modifier = modifier.size(16.dp).graphicsLayer { scaleX = 0.7f + 0.3f * progress.value; scaleY = scaleX; alpha = progress.value }) {
+        val w = size.width
+        val path = androidx.compose.ui.graphics.Path().apply {
+            moveTo(w * 0.16f, w * 0.54f)
+            lineTo(w * 0.40f, w * 0.78f)
+            lineTo(w * 0.84f, w * 0.24f)
+        }
+        drawPath(
+            path = path,
+            color = green,
+            style = Stroke(width = 2.dp.toPx(), cap = StrokeCap.Round),
+        )
+    }
+}
+
+/** 「有新版本」的小红点，轻微呼吸，不抢焦点。 */
+@Composable
+private fun PulsingDot(modifier: Modifier = Modifier) {
+    val transition = rememberInfiniteTransition(label = "update-dot")
+    val alpha by transition.animateFloat(
+        initialValue = 0.55f,
+        targetValue = 1f,
+        animationSpec = infiniteRepeatable(tween(1100, easing = LinearEasing), repeatMode = RepeatMode.Reverse),
+        label = "update-dot-alpha",
+    )
+    Box(
+        modifier = modifier
+            .size(8.dp)
+            .clip(CircleShape)
+            .background(Color(0xFFE8452C).copy(alpha = alpha)),
+    )
+}
 
 private fun formatUpdateSize(bytes: Long): String {
     val mb = bytes / 1024.0 / 1024.0
@@ -560,20 +656,27 @@ private fun ProfileHeader(
                 maxLines = 2,
             )
         }
-        Spacer(Modifier.width(8.dp))
-        Text(
-            text = if (account == null) {
-                stringResource(Res.string.profile_sign_in)
-            } else {
-                stringResource(Res.string.profile_sign_out)
-            },
-            color = MiuixTheme.colorScheme.primary,
-            style = MiuixTheme.textStyles.main,
+        Spacer(Modifier.width(10.dp))
+        Box(
             modifier = Modifier
                 .clip(CircleShape)
+                .background(
+                    if (account == null) MiuixTheme.colorScheme.primary
+                    else MiuixTheme.colorScheme.surfaceContainer
+                )
                 .clickable { if (account == null) onLogin() else onLogout() }
-                .padding(horizontal = 8.dp, vertical = 6.dp),
-        )
+                .padding(horizontal = 16.dp, vertical = 8.dp),
+        ) {
+            Text(
+                text = if (account == null) {
+                    stringResource(Res.string.profile_sign_in)
+                } else {
+                    stringResource(Res.string.profile_sign_out)
+                },
+                color = if (account == null) Color.White else MiuixTheme.colorScheme.onSurface,
+                style = MiuixTheme.textStyles.body2.copy(fontWeight = FontWeight.SemiBold),
+            )
+        }
     }
 }
 
@@ -614,13 +717,12 @@ private fun IconStack(icons: List<String>) {
 
 @Composable
 private fun OverviewCard(
-    updatesCount: Int,
-    updateIcons: List<String>,
+    historyCount: Int,
     favoritesCount: Int,
     favoriteIcons: List<String>,
     downloadIcons: List<String>,
     downloadsCount: Int,
-    onUpdates: () -> Unit,
+    onHistory: () -> Unit,
     onFavorites: () -> Unit,
     onDownloads: () -> Unit,
 ) {
@@ -634,18 +736,18 @@ private fun OverviewCard(
         Row(modifier = Modifier.fillMaxWidth()) {
             OverviewColumn(
                 modifier = Modifier.weight(1f),
-                title = stringResource(Res.string.profile_col_updates),
-                badge = updatesCount,
-                summary = stringResource(Res.string.profile_col_apps_count, updatesCount.toString()),
-                icons = updateIcons,
-                onClick = onUpdates,
+                title = stringResource(Res.string.profile_browsing_history),
+                badge = 0,
+                count = historyCount,
+                icons = emptyList(),
+                onClick = onHistory,
             )
             OverviewDivider(modifier = Modifier.align(Alignment.CenterVertically))
             OverviewColumn(
                 modifier = Modifier.weight(1f),
                 title = stringResource(Res.string.profile_my_favorites),
                 badge = 0,
-                summary = stringResource(Res.string.profile_col_apps_count, favoritesCount.toString()),
+                count = favoritesCount,
                 icons = favoriteIcons,
                 onClick = onFavorites,
             )
@@ -654,7 +756,7 @@ private fun OverviewCard(
                 modifier = Modifier.weight(1f),
                 title = stringResource(Res.string.profile_my_downloads),
                 badge = 0,
-                summary = stringResource(Res.string.profile_col_tasks, downloadsCount.toString()),
+                count = downloadsCount,
                 icons = downloadIcons,
                 onClick = onDownloads,
             )
@@ -677,7 +779,7 @@ private fun OverviewColumn(
     modifier: Modifier,
     title: String,
     badge: Int,
-    summary: String,
+    count: Int,
     icons: List<String>,
     onClick: () -> Unit,
 ) {
@@ -690,12 +792,11 @@ private fun OverviewColumn(
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(
-                text = title,
+                text = count.toString(),
                 color = MiuixTheme.colorScheme.onSurface,
-                fontSize = 17.sp,
+                fontSize = 24.sp,
                 fontWeight = FontWeight.SemiBold,
                 maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
             )
             if (badge > 0) {
                 Spacer(Modifier.width(4.dp))
@@ -716,115 +817,20 @@ private fun OverviewColumn(
         }
         Spacer(Modifier.height(2.dp))
         Text(
-            text = summary,
+            text = title,
             color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-            style = MiuixTheme.textStyles.body2,
+            fontSize = 12.sp,
             maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
         )
         Spacer(Modifier.height(8.dp))
         IconStack(icons)
     }
 }
 
-@Composable
-private fun ExploreCard(
-    items: List<MarketAppInfo>,
-    onClickApp: (MarketAppInfo) -> Unit,
-) {
-    Card(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(horizontal = 12.dp),
-        insideMargin = PaddingValues(vertical = 8.dp),
-        cornerRadius = AppRadius.card,
-    ) {
-        Column(modifier = Modifier.fillMaxWidth()) {
-            Text(
-                text = stringResource(Res.string.profile_explore_title),
-                color = MiuixTheme.colorScheme.onSurface,
-                style = MiuixTheme.textStyles.title4,
-                modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
-            )
-            items.take(5).forEach { app ->
-                ExploreRow(app = app, onClick = { onClickApp(app) })
-            }
-        }
-    }
-}
-
-@Composable
-private fun ExploreRow(
-    app: MarketAppInfo,
-    onClick: () -> Unit,
-) {
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clickable(onClick = onClick)
-            .padding(horizontal = 12.dp, vertical = 10.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        AppAsyncImage(
-            url = app.icon,
-            contentDescription = null,
-            modifier = Modifier
-                .size(52.dp)
-                .clip(RoundedCornerShape(20.dp))
-                .background(MiuixTheme.colorScheme.surfaceContainer),
-        )
-        Spacer(Modifier.width(12.dp))
-        Column(modifier = Modifier.weight(1f)) {
-            Text(
-                text = app.displayName,
-                color = MiuixTheme.colorScheme.onSurface,
-                style = MiuixTheme.textStyles.title4,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-            Spacer(Modifier.height(3.dp))
-            Text(
-                text = buildString {
-                    if (app.ratingScore > 0) {
-                        append("★ ")
-                        append(formatRating(app.ratingScore))
-                        append(" · ")
-                    }
-                    append(formatUpdateSize(app.apkSize))
-                },
-                color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-                style = MiuixTheme.textStyles.body2,
-                maxLines = 1,
-            )
-            val publisher = app.publisherName.ifBlank { app.packageName }
-            if (publisher.isNotBlank()) {
-                Spacer(Modifier.height(2.dp))
-                Text(
-                    text = publisher,
-                    color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-                    style = MiuixTheme.textStyles.body2,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-            }
-        }
-        Spacer(Modifier.width(10.dp))
-        Box(
-            modifier = Modifier
-                .clip(CircleShape)
-                .background(Color(0xFF12854A).copy(alpha = 0.12f))
-                .clickable(onClick = onClick)
-                .padding(horizontal = 18.dp, vertical = 8.dp),
-        ) {
-            Text(
-                text = stringResource(Res.string.install),
-                color = Color(0xFF12854A),
-                style = MiuixTheme.textStyles.body2.copy(fontWeight = FontWeight.SemiBold),
-            )
-        }
-    }
-}
-
-private fun formatRating(score: Double): String {
+private fun formatRating(rawScore: Double): String {
+    // 10 分制的商店折算到 5 分制，跟别处保持一致
+    val score = if (rawScore > 5.0) rawScore / 2.0 else rawScore
     val rounded = kotlin.math.round(score * 10.0) / 10.0
     return if (rounded == rounded.toLong().toDouble()) rounded.toLong().toString() else rounded.toString()
 }
@@ -892,11 +898,12 @@ private fun Avatar(account: GithubAccount?, size: Dp = 56.dp) {
             .background(MiuixTheme.colorScheme.surface),
         contentAlignment = Alignment.Center,
     ) {
-        // 图标兜底打底：头像地址 404 或断网时不会留一个空白圆圈
+        // 未登录时的头像就是 App 图标本身：铺满整个圆，不缩成小方块
         Image(
             painter = painterResource(Res.drawable.ic_launcher),
             contentDescription = stringResource(Res.string.app_name),
-            modifier = Modifier.size(40.dp),
+            modifier = Modifier.matchParentSize().clip(CircleShape),
+            contentScale = ContentScale.Crop,
         )
         if (avatarUrl.isNotBlank()) {
             AppAsyncImage(
@@ -906,5 +913,55 @@ private fun Avatar(account: GithubAccount?, size: Dp = 56.dp) {
                 contentScale = ContentScale.Crop,
             )
         }
+    }
+}
+
+
+/**
+ * 「检查应用更新」这一行：副标题里可能塞进版本号、百分比、失败原因，长度完全不可控。
+ * miuix 的 ArrowPreference 只接受 String，溢出直接截断把右边箭头挤掉，所以自绘一行，
+ * 文字放不下时走跑马灯。
+ */
+@Composable
+private fun UpdateCheckRow(
+    title: String,
+    summary: String,
+    onClick: () -> Unit,
+    endContent: (@Composable () -> Unit)? = null,
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable(onClick = onClick)
+            .padding(horizontal = 16.dp, vertical = 11.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Column(modifier = Modifier.weight(1f)) {
+            Text(
+                text = title,
+                style = MiuixTheme.textStyles.body1,
+                color = MiuixTheme.colorScheme.onSurface,
+                maxLines = 1,
+            )
+            if (summary.isNotEmpty()) {
+                Spacer(Modifier.height(3.dp))
+                MarqueeText(
+                    text = summary,
+                    style = MiuixTheme.textStyles.body2,
+                    color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                )
+            }
+        }
+        if (endContent != null) {
+            Spacer(Modifier.width(8.dp))
+            endContent()
+        }
+        Spacer(Modifier.width(8.dp))
+        Icon(
+            imageVector = MiuixIcons.ChevronForward,
+            contentDescription = null,
+            tint = MiuixTheme.colorScheme.onSurfaceVariantActions,
+            modifier = Modifier.size(18.dp),
+        )
     }
 }

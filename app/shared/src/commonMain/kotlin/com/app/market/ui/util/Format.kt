@@ -15,14 +15,14 @@ import kotlin.time.Clock
 import kotlin.time.ExperimentalTime
 import kotlin.time.Instant
 
-/** 大小标签：不足 1000MB 显示 "12.3MB"，否则 "1.5GB"；非正数返回空串。 */
+/** 大小标签：不足 1000MB 显示 "12.3 MB"，否则 "1.5 GB"；数字和单位之间留一个空格，跟 iOS 一致。 */
 fun formatSize(size: Long): String {
     if (size <= 0) return ""
     val mb = size / 1024.0 / 1024.0
     val scaledMb = round(mb * 10).toLong()
-    if (scaledMb < 10_000) return "${scaledMb / 10}.${scaledMb % 10}MB"
+    if (scaledMb < 10_000) return "${scaledMb / 10}.${scaledMb % 10} MB"
     val scaledGb = round(mb / 1024 * 10).toLong()
-    return "${scaledGb / 10}.${scaledGb % 10}GB"
+    return "${scaledGb / 10}.${scaledGb % 10} GB"
 }
 
 private const val WAN = 10_000L

@@ -192,6 +192,12 @@ internal class InstallNotificationCoordinator(
             return
         }
         if (appInForeground()) {
+            // 前台失败原来是彻底静默的：通知不发、界面不提示，用户只看到「点了没反应」。
+            // 这里补一条 toast，至少让人知道是失败而不是没点上。
+            val message = state.errorMessage.ifBlank { context.getString(R.string.notif_install_failed) }
+            android.os.Handler(android.os.Looper.getMainLooper()).post {
+                android.widget.Toast.makeText(context, message, android.widget.Toast.LENGTH_LONG).show()
+            }
             cancelAlert(state.packageName)
             return
         }
@@ -219,8 +225,15 @@ internal class InstallNotificationCoordinator(
         val content = InstallNotifications.ongoingContent(context, active)
         val appIcon = content.iconUrl.takeIf { it.isNotBlank() }?.let { icons.remoteIcon(it) }
         val focus = resolveFocus()
-        // 挂岛载荷时不申请 Live Update 晋升，二者互斥
-        val builder = InstallNotifications.ongoing(context, content, appIcon, promoteLiveUpdate = focus == null)
+        // 流体云（Android 16 实况通知）在 OPPO 系机型上由系统接管成胶囊；用户关了就不晋升，
+        // 退回普通进度条。挂小米岛载荷时同样不申请，两套胶囊机制互斥。
+        val fluidCloud = if (preferences.fluidCloudSupported()) preferences.fluidCloudEnabled() else true
+        val builder = InstallNotifications.ongoing(
+            context,
+            content,
+            appIcon,
+            promoteLiveUpdate = focus == null && fluidCloud,
+        )
         if (focus != null) {
             builder.addExtras(
                 MiIslandExtras.build(
