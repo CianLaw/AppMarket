@@ -113,7 +113,19 @@ fun App(
         "dark" -> ColorSchemeMode.Dark
         else -> ColorSchemeMode.System
     }
-    val controller = remember(schemeMode) { ThemeController(schemeMode) }
+    // 品牌色钉死成图标那一抹橙。Miuix 默认主色是蓝/绿系，
+    // 深色界面里主按钮、选中态整片泛蓝泛绿，用户第一眼就当成渲染 Bug。
+    val brand = androidx.compose.ui.graphics.Color(0xFFFF5A2B)
+    val brandDeep = androidx.compose.ui.graphics.Color(0xFFC2410F)
+    val controller = remember(schemeMode) {
+        val base = ThemeController(schemeMode)
+        ThemeController(
+            colorSchemeMode = schemeMode,
+            lightColors = base.lightColors.copy(primary = brand, primaryVariant = brandDeep),
+            darkColors = base.darkColors.copy(primary = brand, primaryVariant = brandDeep),
+            keyColor = brand,
+        )
+    }
     ApplyPredictiveBackPreference(enablePredictiveBack)
     MiuixTheme(controller = controller) {
         val systemDensity = LocalDensity.current

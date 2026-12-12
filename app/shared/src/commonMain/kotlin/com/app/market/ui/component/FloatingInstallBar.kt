@@ -38,9 +38,9 @@ import org.jetbrains.compose.resources.stringResource
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
-/** iOS 系统绿，跟截图里那条悬浮安装条同一支色。 */
-private val InstallGreen = Color(0xFF34C759)
-private val InstallGreenDark = Color(0xFF248A3D)
+/** 品牌橙，跟图标和网站同一支色；原来是 iOS 系统绿，深色界面里那块绿最扎眼。 */
+private val InstallGreen = Color(0xFFFF5A2B)
+private val InstallGreenDark = Color(0xFFC2410F)
 
 private val BarHeight = 54.dp
 private val BarShape = RoundedCornerShape(27.dp)

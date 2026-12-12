@@ -167,6 +167,7 @@ import com.app.market.ui.component.PageVerticalPadding
 import com.app.market.ui.component.RelatedAppsCard
 import com.app.market.ui.component.SmartBriefCard
 import com.app.market.ui.util.appSourceLabel
+import com.app.market.ui.util.rememberIsWideScreen
 import com.app.market.ui.model.AppActionKind
 import com.app.market.ui.model.actionKind
 import com.app.market.ui.util.LocalStripAppNameSubtitle
@@ -1171,7 +1172,7 @@ private fun PreviewAndIntroductionSection(
                             Box(
                                 modifier = Modifier
                                     .height(PREVIEW_ITEM_HEIGHT)
-                                    .aspectRatio(0.75f)
+                                    .aspectRatio(if (rememberIsWideScreen()) 16f / 10f else 0.75f)
                                     .squircleClip(16.dp)
                                     .background(MiuixTheme.colorScheme.onSurface.copy(alpha = 0.07f)),
                             )
@@ -1839,13 +1840,16 @@ private fun Screenshot(
     ratio: Float,
     modifier: Modifier = Modifier,
 ) {
+    // 电脑屏幕是横的：把人像截图放进 16:10 的横向框里完整显示（Fit 留边），
+    // 比一排细长的竖卡占掉半屏更好用。手机上仍按截图自己的比例。
+    val isWide = rememberIsWideScreen()
     AppAsyncImage(
         url = screenshot.url,
         contentDescription = null,
-        contentScale = ContentScale.Crop,
+        contentScale = if (isWide) ContentScale.Fit else ContentScale.Crop,
         modifier = modifier
             .height(PREVIEW_ITEM_HEIGHT)
-            .aspectRatio(ratio),
+            .aspectRatio(if (isWide) 16f / 10f else ratio),
     )
 }
 
